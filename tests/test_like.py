@@ -95,7 +95,8 @@ def test_like_tweet_sends_csrf_and_tweet_id(
     (req,) = seen
     assert str(req.url) == like.FAVORITE_URL
     assert req.headers["x-csrf-token"] == "csrf123"
-    assert "auth_token=deadbeef" in req.headers["cookie"]
+    # Exactly the two X auth cookies, nothing from other domains.
+    assert req.headers["cookie"] == "auth_token=deadbeef; ct0=csrf123"
     assert json.loads(req.content)["variables"] == {"tweet_id": "1234567890"}
 
 

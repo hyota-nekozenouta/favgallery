@@ -72,8 +72,10 @@ def like_tweet(cookies_file: Path, tweet_id: str) -> LikeResult:
         "ct0": creds["ct0"],
     }
     try:
-        with httpx.Client(timeout=httpx.Timeout(15.0)) as client:
-            r = client.post(FAVORITE_URL, headers=headers, json=body, cookies=cookies)
+        # One short-lived client per like, so client-level cookies are exactly
+        # the per-request set (httpx deprecates cookies= on the request).
+        with httpx.Client(timeout=httpx.Timeout(15.0), cookies=cookies) as client:
+            r = client.post(FAVORITE_URL, headers=headers, json=body)
     except Exception as exc:
         log.exception("like_tweet failed")
         return LikeResult(ok=False, status_code=0, message=f"{type(exc).__name__}: {exc}")
