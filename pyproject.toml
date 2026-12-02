@@ -27,10 +27,6 @@ dependencies = [
     "uvicorn>=0.46.0",
 ]
 
-[project.optional-dependencies]
-# Cloudflare R2 / S3-compatible storage backend.
-cloud = ["boto3>=1.38.0"]
-
 [project.scripts]
 favgallery = "favgallery.cli:main"
 
@@ -44,7 +40,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
     "ruff>=0.15.12",

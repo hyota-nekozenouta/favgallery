@@ -5,8 +5,7 @@ environment variables are all set, media is uploaded to R2 after every sync.
 When any variable is absent the module degrades gracefully: callers get None
 from ``r2_config_from_env`` and skip R2 operations.
 
-Install the optional dependency:
-    pip install 'favgallery[cloud]'
+boto3 is a regular dependency (pinned in uv.lock), so ``uv sync`` installs it.
 """
 
 from __future__ import annotations
@@ -53,7 +52,7 @@ class R2Client:
             import boto3  # type: ignore[import-untyped]
         except ImportError as exc:
             raise ImportError(
-                "boto3 is required for R2 storage. Install it with: pip install 'favgallery[cloud]'"
+                "boto3 is required for R2 storage; it is a regular dependency, run `uv sync`."
             ) from exc
         from botocore.config import Config  # type: ignore[import-untyped]
 
