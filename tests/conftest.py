@@ -3,11 +3,30 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 from PIL import Image
+
+# Importing ``favgallery.server`` builds the module-level ``app`` (opens the
+# SQLite DB, writes gallery-dl.json, starts the initial-scan and book-index
+# threads), and importing ``favgallery.thumbs`` fixes the thumbnail cache dir.
+# Both resolve their location from FAVGALLERY_LIBRARY_ROOT, falling back to
+# ``./data``. Point the variable at a throwaway directory *before* any test
+# module imports them (conftest.py is imported first), so a test run never
+# writes ``./data`` into the working tree and never opens a developer's real
+# library when the variable is set in their shell (audit T-1).
+_IMPORT_TIME_HOME = Path(tempfile.mkdtemp(prefix="favgallery-tests-"))
+os.environ["FAVGALLERY_LIBRARY_ROOT"] = str(_IMPORT_TIME_HOME / "library")
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    # Best effort: on Windows the module-level app still holds the DB open.
+    shutil.rmtree(_IMPORT_TIME_HOME, ignore_errors=True)
 
 
 def _write_post(
