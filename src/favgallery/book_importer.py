@@ -196,10 +196,7 @@ class BookImportQueue:
             self._db.add_book_pages(book.id, pages)
 
             if cover_rel:
-                with self._db._lock:
-                    self._db._conn.execute(
-                        "UPDATE books SET cover_path = ? WHERE id = ?", (cover_rel, book.id)
-                    )
+                self._db.set_book_cover(book.id, cover_rel)
 
             # Persist the fingerprint so future imports can detect duplicates.
             self._db.upsert_book_hash(

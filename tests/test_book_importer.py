@@ -69,8 +69,9 @@ def test_import_creates_book_via_scrape_fallback(
     books = db.books()
     assert len(books) == 1
     assert books[0].page_count == 2
-    # Pages were copied under the books dir.
+    # Pages were copied under the books dir, and page 1 became the cover.
     assert (lib / "_books" / str(books[0].id) / "0001.png").exists()
+    assert books[0].cover_path == f"_books/{books[0].id}/0001.png"
 
 
 @pytest.mark.integration

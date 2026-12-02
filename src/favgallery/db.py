@@ -816,6 +816,13 @@ class Database:
             cur = self._conn.execute("UPDATE books SET title = ? WHERE id = ?", (title, book_id))
         return cur.rowcount > 0
 
+    def set_book_cover(self, book_id: int, cover_path: str) -> None:
+        """Point the book at its cover page (rel_path of page 1)."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE books SET cover_path = ? WHERE id = ?", (cover_path, book_id)
+            )
+
     def add_book_pages(
         self, book_id: int, pages: list[tuple[int, str, int | None, int | None]]
     ) -> None:

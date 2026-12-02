@@ -59,6 +59,17 @@ def test_duplicate_multipart_upload_is_skipped(client: TestClient) -> None:
 
 
 @pytest.mark.integration
+def test_upload_points_cover_at_first_page(client: TestClient) -> None:
+    r = _upload_book(client, "Covered", [1, 2, 3])
+    assert r.status_code == 201
+    book_id = r.json()["id"]
+    listed = next(b for b in client.get("/api/books").json() if b["id"] == book_id)
+    assert listed["cover_path"] == f"_books/{book_id}/0001.png"
+    detail = client.get(f"/api/books/{book_id}").json()
+    assert detail["cover_path"] == detail["pages"][0]["rel_path"]
+
+
+@pytest.mark.integration
 def test_distinct_book_not_skipped(client: TestClient) -> None:
     assert _upload_book(client, "A", [1, 2, 3, 4, 5]).status_code == 201
     r2 = _upload_book(client, "B", [20, 21, 22, 23, 24])

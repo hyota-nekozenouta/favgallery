@@ -134,10 +134,7 @@ async def api_create_book(
     ctx.db.add_book_pages(book.id, pages)
 
     if cover_rel:
-        with ctx.db._lock:
-            ctx.db._conn.execute(
-                "UPDATE books SET cover_path = ? WHERE id = ?", (cover_rel, book.id)
-            )
+        ctx.db.set_book_cover(book.id, cover_rel)
 
     # Duplicate check (files are still on local disk, nothing uploaded yet).
     ordered_files = [ctx.library_root / rel for (_pn, rel, _w, _h) in pages]
