@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 
 from favgallery.db import Database
-from favgallery.dedup import _file_sha256, delete_duplicates, index_hashes
+from favgallery.dedup import (
+    _file_sha256,
+    delete_duplicates,
+    delete_visual_duplicates,
+    index_hashes,
+    index_phashes,
+)
 
 
 @pytest.fixture
@@ -131,3 +137,83 @@ def test_runner_starts_only_once(tmp_path: Path, db: Database) -> None:
     second = runner.start()
     if runner.is_running():
         assert second is False
+
+
+# --- visual (pHash) duplicates ---------------------------------------------------
+
+
+def _seed_hashed(
+    db: Database, library: Path, rel: str, *, phash: str, indexed_at: int, size: int = 10
+) -> Path:
+    """A media file + sidecar whose hash rows are written directly (deterministic order)."""
+    p = _seed(library, rel, b"z" * size)
+    db.upsert_hash(rel_path=rel, sha256=rel, size=size, mtime=0, indexed_at=indexed_at)
+    db.upsert_phash(rel_path=rel, phash=phash)
+    return p
+
+
+@pytest.mark.unit
+def test_delete_visual_duplicates_keeps_earliest_indexed(tmp_path: Path, db: Database) -> None:
+    lib = tmp_path / "library"
+    keeper = _seed_hashed(db, lib, "a/1_1.jpg", phash="ffffffffffffffff", indexed_at=100)
+    near = _seed_hashed(db, lib, "b/2_1.jpg", phash="fffffffffffffff0", indexed_at=200, size=7)
+    other = _seed_hashed(db, lib, "c/3_1.jpg", phash="0000000000000000", indexed_at=50)
+
+    deleted, freed = delete_visual_duplicates(lib, db)
+
+    assert (deleted, freed) == (1, 7)  # Hamming 4 <= PHASH_THRESHOLD; 64 is not
+    assert keeper.exists() and other.exists()
+    assert not near.exists()
+    assert not near.with_suffix(near.suffix + ".json").exists()
+    assert db.known_hash("b/2_1.jpg") is None
+    assert db.known_hash("a/1_1.jpg") is not None
+    assert db.dedup_log_count() == 1
+
+
+@pytest.mark.unit
+def test_delete_visual_duplicates_needs_two_rows(tmp_path: Path, db: Database) -> None:
+    lib = tmp_path / "library"
+    _seed_hashed(db, lib, "a/1_1.jpg", phash="ffffffffffffffff", indexed_at=1)
+    assert delete_visual_duplicates(lib, db) == (0, 0)
+
+
+@pytest.mark.unit
+def test_index_phashes_waits_for_sha_and_skips_videos(tmp_path: Path, db: Database) -> None:
+    from PIL import Image
+
+    lib = tmp_path / "library"
+    img = lib / "alice" / "1_1.png"
+    img.parent.mkdir(parents=True)
+    Image.new("RGB", (64, 64), (120, 30, 200)).save(img)
+    _seed(lib, "alice/2_1.mp4", b"\x00\x00\x00 ftypisom")
+
+    # No SHA-256 row yet: pHash indexing must wait for the exact-hash pass.
+    assert index_phashes(lib, db) == 1  # one image seen (the video is not counted)
+    assert db.all_phashes() == []
+
+    index_hashes(lib, db)
+    assert index_phashes(lib, db) == 1
+    rows = db.all_phashes()
+    assert [r[0] for r in rows] == ["alice/1_1.png"]
+    assert len(rows[0][1]) == 16  # 64-bit hash as hex
+
+
+@pytest.mark.unit
+def test_visual_dedup_runner_reports_results(tmp_path: Path, db: Database) -> None:
+    import time
+
+    from favgallery.dedup import VisualDedupRunner
+
+    lib = tmp_path / "library"
+    _seed_hashed(db, lib, "a/1_1.jpg", phash="ffffffffffffffff", indexed_at=100)
+    _seed_hashed(db, lib, "b/2_1.jpg", phash="ffffffffffffffff", indexed_at=200, size=3)
+    runner = VisualDedupRunner(db, lib)
+    assert runner.start() is True
+    deadline = time.monotonic() + 10
+    while runner.is_running() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    s = runner.state
+    assert s.running is False
+    assert s.finished_at is not None
+    assert s.last_error is None
+    assert (s.duplicates_deleted, s.bytes_freed) == (1, 3)
