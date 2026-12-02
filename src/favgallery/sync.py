@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 from collections import deque
@@ -39,16 +40,6 @@ class SyncState:
     log_lines: deque[str] = field(default_factory=lambda: deque(maxlen=LOG_RING_SIZE))
 
 
-class _NullContext:
-    """No-op context manager used when no external lock is provided."""
-
-    def __enter__(self) -> _NullContext:
-        return self
-
-    def __exit__(self, *_: Any) -> None:
-        pass
-
-
 class SyncRunner:
     """Single-flight runner: at most one gallery-dl sync at a time."""
 
@@ -79,7 +70,7 @@ class SyncRunner:
         self._stop_event = threading.Event()
 
     def is_runnable(self) -> bool:
-        """gallery-dl is always available (installed via pip on Railway)."""
+        """gallery-dl is always available (a locked dependency in uv.lock)."""
         return True
 
     def start(self, *, extra_args: list[str] | None = None) -> bool:
@@ -251,7 +242,7 @@ class SyncRunner:
             # so a concurrent timeline refresh (which also takes the lock) can't
             # leak its log lines into this run's auth detection. The X extractor
             # logs to the 'twitter' logger, which capture_gdl_logs collects.
-            ctx: Any = self._gdl_lock if self._gdl_lock is not None else _NullContext()
+            ctx: Any = self._gdl_lock if self._gdl_lock is not None else contextlib.nullcontext()
             with ctx, capture_gdl_logs(self.state.log_lines):
                 prepare_config(self.config_path, archive=..., twitter_retweets=False)
                 gdl_job.DownloadJob(url).run()

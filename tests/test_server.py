@@ -60,6 +60,24 @@ def test_basic_auth_rejects_wrong_password(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    "authorization",
+    ["Bearer abc", "Basic !!!not-base64", "Basic " + base64.b64encode(b"no-colon").decode()],
+)
+def test_basic_auth_malformed_header_gets_the_same_challenge(
+    monkeypatch: pytest.MonkeyPatch, fake_library: Path, authorization: str
+) -> None:
+    monkeypatch.setenv("FAVGALLERY_USER", "testuser")
+    monkeypatch.setenv("FAVGALLERY_PASSWORD", "testpass")
+    app = create_app(library_root=fake_library, scan_in_background=False)
+    client = TestClient(app, raise_server_exceptions=False)
+    r = client.get("/", headers={"Authorization": authorization})
+    assert r.status_code == 401
+    assert r.text == "Unauthorized"
+    assert r.headers["WWW-Authenticate"] == 'Basic realm="FavGallery"'
+
+
+@pytest.mark.integration
 def test_basic_auth_disabled_when_env_vars_absent(
     monkeypatch: pytest.MonkeyPatch, fake_library: Path
 ) -> None:
@@ -362,6 +380,31 @@ def test_library_refresh_works(client: TestClient) -> None:
     r = client.post("/api/library/refresh")
     assert r.status_code == 200
     assert r.json()["post_count"] == 4
+
+
+@pytest.mark.integration
+def test_sync_completion_ingests_new_sidecars_into_the_index(fake_library: Path) -> None:
+    """The sync runner's on_complete hook re-ingests sidecars and swaps the index
+    that every router reads (the order sync.py relies on before counting added)."""
+    app = create_app(library_root=fake_library, scan_in_background=False)
+    client = TestClient(app)
+    assert client.get("/api/posts").json()["total"] == 4
+    _write_post(
+        fake_library,
+        author="erin",
+        nick="エリン",
+        tweet_id=5001,
+        num=1,
+        extension="jpg",
+        content="downloaded by the sync",
+        date="2025-12-26 10:00:00",
+    )
+
+    app.state.sync_runner._on_complete()
+
+    assert app.state.db.posts_count() == 5
+    assert client.get("/api/posts").json()["total"] == 5
+    assert client.get("/api/posts", params={"author": "erin"}).json()["total"] == 1
 
 
 @pytest.mark.integration

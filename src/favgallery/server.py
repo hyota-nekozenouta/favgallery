@@ -1,4 +1,8 @@
-"""FastAPI app: gallery API + media + sync orchestration + lists + timeline."""
+"""FastAPI app factory: auth middleware, shared state and router wiring.
+
+The route handlers live in ``favgallery.routers``; this module builds the
+AppContext they share (DB, R2, gallery-dl runners, index state).
+"""
 
 from __future__ import annotations
 
@@ -151,12 +155,21 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 ASSET_VERSION = _resolve_asset_version(_STATIC_DIR)
 
 
+def _unauthorized() -> Response:
+    """The Basic-auth challenge every rejected request gets."""
+    return Response(
+        content="Unauthorized",
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="FavGallery"'},
+    )
+
+
 def _make_basic_auth_middleware():
     """Return an HTTP Basic auth middleware if FAVGALLERY_USER/FAVGALLERY_PASSWORD
     (or legacy ARCHIVE_USER/ARCHIVE_PASSWORD) are set.
 
     When the env vars are absent the middleware is a no-op, so development /
-    local-desktop use works without configuration.
+    local self-host use works without configuration.
     Authentication uses secrets.compare_digest to prevent timing attacks.
     """
 
@@ -170,30 +183,18 @@ def _make_basic_auth_middleware():
 
         auth_header = request.headers.get("Authorization", "")
         if not auth_header.startswith("Basic "):
-            return Response(
-                content="Unauthorized",
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="FavGallery"'},
-            )
+            return _unauthorized()
 
         try:
             decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
             req_user, req_pass = decoded.split(":", 1)
         except Exception:
-            return Response(
-                content="Unauthorized",
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="FavGallery"'},
-            )
+            return _unauthorized()
 
         user_ok = secrets.compare_digest(req_user, auth_user)
         pass_ok = secrets.compare_digest(req_pass, auth_password)
         if not (user_ok and pass_ok):
-            return Response(
-                content="Unauthorized",
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="FavGallery"'},
-            )
+            return _unauthorized()
 
         return await call_next(request)
 
@@ -339,8 +340,8 @@ def create_app(
     # Serialize gallery-dl invocations: prepare_config touches global state.
     # Shared by SyncRunner, TimelineRefresher, and the unliked author fetch so
     # concurrent runs don't trample the config or mix captured log lines.
-    unliked_lock = threading.Lock()
-    timeline_refresher = TimelineRefresher(db, gallerydl_config_path, gdl_lock=unliked_lock)
+    gdl_lock = threading.Lock()
+    timeline_refresher = TimelineRefresher(db, gallerydl_config_path, gdl_lock=gdl_lock)
     dedup_runner = DedupRunner(db, library_root)
     visual_dedup_runner = VisualDedupRunner(db, library_root)
     book_index_runner = BookIndexRunner(db, library_root, r2_client)
@@ -352,14 +353,6 @@ def create_app(
     app.state.book_index_runner = book_index_runner
 
     static_dir = Path(__file__).resolve().parent / "static"
-
-    def _refresh_index() -> Index:
-        # Ingest any new local JSON sidecars into DB, then rebuild from DB.
-        ingest_to_db(library_root, db)
-        idx = build_index_from_db(db, library_root)
-        with state_lock:
-            state["index"] = idx
-        return idx
 
     def _initial_scan() -> None:
         # If DB has posts, build from DB (fast). Ingest local JSON
@@ -392,8 +385,12 @@ def create_app(
     _register_shell_routes(app, static_dir)
 
     def _after_sync() -> None:
-        """Settle sync results into the DB/index (must run before added is counted)."""
-        _refresh_index()
+        """Settle sync results into the DB/index (must run before added is counted).
+
+        Runs on the sync worker thread, long after create_app has returned, so
+        the AppContext built below is always in place by then.
+        """
+        app.state.context.refresh_index()
 
     def _on_new_items(added: int) -> None:
         """Run dedup ONLY when the sync actually added items.
@@ -410,7 +407,7 @@ def create_app(
     sync_runner = SyncRunner(
         config_path=gallerydl_config_path,
         db=db,
-        gdl_lock=unliked_lock,
+        gdl_lock=gdl_lock,
         library_root=library_root,
         r2_client=r2_client,
         on_complete=_after_sync,
@@ -460,7 +457,7 @@ def create_app(
         sync_runner=sync_runner,
         _state=state,
         state_lock=state_lock,
-        gdl_lock=unliked_lock,
+        gdl_lock=gdl_lock,
         me_likes_lock=me_likes_lock,
         me_likes_state=me_likes_state,
         book_import_queue=book_import_queue,
@@ -486,7 +483,7 @@ def create_app(
 #
 # Library root is resolved from the FAVGALLERY_LIBRARY_ROOT env var when set
 # (Railway production; legacy ARCHIVE_LIBRARY_ROOT still works as fallback),
-# falling back to the default portable/installed path.
+# falling back to paths.default_library_root() (./data/library under the cwd).
 # ---------------------------------------------------------------------------
 def _module_level_app() -> FastAPI:
     configured = library_root_env()

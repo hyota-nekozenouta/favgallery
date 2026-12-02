@@ -73,7 +73,7 @@ class AppContext:
     me_likes_lock: threading.Lock
     me_likes_state: dict[str, object]
 
-    # --- book import (set once book_importer is wired; None until then) ------
+    # --- book import (create_app always passes the queue) ----------------------
     book_import_queue: Any = None
 
     # --- constants ----------------------------------------------------------
@@ -124,11 +124,11 @@ class AppContext:
     def me_username(self) -> str:
         return (self.db.get_setting(SETTING_MY_USERNAME) or "").strip()
 
-    def validate_rel_path(self, rel_path: str) -> None:
-        """Raise HTTPException(400) if rel_path tries to escape the library root.
+    def _checked_target(self, rel_path: str) -> Path:
+        """Resolve rel_path under the library root, or raise.
 
-        Sensitive files (cookies.txt / DBs / dotfiles) return 404 — not 403 —
-        so their existence is not advertised to the client.
+        400 if it escapes the root. Sensitive files (cookies.txt / DBs /
+        dotfiles) get 404 — not 403 — so their existence is not advertised.
         """
         target = (self.library_root / rel_path).resolve()
         try:
@@ -137,16 +137,19 @@ class AppContext:
             raise HTTPException(status_code=400, detail="path escape") from e
         if is_sensitive_name(target.name):
             raise HTTPException(status_code=404, detail="not found")
+        return target
+
+    def validate_rel_path(self, rel_path: str) -> None:
+        """Raise HTTPException(400) if rel_path tries to escape the library root.
+
+        Sensitive files (cookies.txt / DBs / dotfiles) return 404 — not 403 —
+        so their existence is not advertised to the client.
+        """
+        self._checked_target(rel_path)
 
     def resolve_under_library(self, rel_path: str) -> Path:
         """Resolve rel_path under the library, guarding against escapes + 404s."""
-        target = (self.library_root / rel_path).resolve()
-        try:
-            target.relative_to(self.library_root_resolved)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail="path escape") from e
-        if is_sensitive_name(target.name):
-            raise HTTPException(status_code=404, detail="not found")
+        target = self._checked_target(rel_path)
         if not target.is_file():
             raise HTTPException(status_code=404, detail="not found")
         return target
