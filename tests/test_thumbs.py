@@ -56,6 +56,18 @@ def _close_to(pixel: tuple[int, ...], want: tuple[int, int, int], tol: int = 6) 
     return all(abs(a - b) <= tol for a, b in zip(pixel[:3], want, strict=True))
 
 
+@pytest.mark.unit
+def test_cache_root_sits_next_to_the_configured_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Never inside the library (the R2 sweeps upload-then-delete every .jpg there).
+    monkeypatch.setenv("FAVGALLERY_LIBRARY_ROOT", "")
+    monkeypatch.setenv("ARCHIVE_LIBRARY_ROOT", str(tmp_path / "library"))  # legacy name
+    assert thumbs._thumb_cache_root() == tmp_path / ".thumb-cache"
+    monkeypatch.setenv("FAVGALLERY_LIBRARY_ROOT", str(tmp_path / "vol" / "library"))
+    assert thumbs._thumb_cache_root() == tmp_path / "vol" / ".thumb-cache"
+
+
 # --- thumbnail_bytes (local file + disk cache) --------------------------------
 
 

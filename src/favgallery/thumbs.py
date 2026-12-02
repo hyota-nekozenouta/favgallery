@@ -10,7 +10,10 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from favgallery.paths import default_library_root
+from favgallery.paths import default_library_root, library_root_env
+
+# Transparent pixels are flattened onto the app's dark background colour.
+_FLATTEN_BG = (24, 24, 28)
 
 
 def _thumb_cache_root() -> Path:
@@ -20,7 +23,8 @@ def _thumb_cache_root() -> Path:
 
     * It must live on the Railway volume, so the cache survives a redeploy.
       ``default_library_root()`` ignores FAVGALLERY_LIBRARY_ROOT and resolves to
-      ``cwd/data/library`` (= ``/app/...``), which is container-local scratch.
+      ``cwd/data/library`` (= ``/app/...``), which is container-local scratch,
+      so the configured root (``paths.library_root_env``) is read first.
     * It must NOT live under ``library_root``: the R2 sync sweeps walk that tree
       with ``keys.iter_media_keys`` and **upload then delete** every ``.jpg``
       they find, so a cache inside it would be shipped to R2 and wiped on every
@@ -29,10 +33,7 @@ def _thumb_cache_root() -> Path:
     The volume is mounted one level above the library (``/data`` for
     ``/data/library``), so the sibling directory satisfies both.
     """
-    root = (
-        os.environ.get("FAVGALLERY_LIBRARY_ROOT")
-        or os.environ.get("ARCHIVE_LIBRARY_ROOT")  # legacy name, still live in prod
-    )
+    root = library_root_env()  # FAVGALLERY_LIBRARY_ROOT, else legacy ARCHIVE_LIBRARY_ROOT
     base = Path(root).expanduser() if root else default_library_root()
     return base.parent / ".thumb-cache"
 
@@ -47,19 +48,28 @@ def _cache_key(media: Path, size: int) -> Path:
     return THUMB_CACHE_ROOT / digest[:2] / f"{digest}.jpg"
 
 
+def _render_thumb(im: Image.Image, size: int) -> bytes:
+    """Fit an opened image into ``size``x``size`` and encode it as an RGB JPEG.
+
+    Shared by the local-file path and the R2-bytes path so both produce
+    identical output for the same source.
+    """
+    im = ImageOps.exif_transpose(im)
+    im.thumbnail((size, size), Image.Resampling.LANCZOS)
+    if im.mode in ("RGBA", "LA", "P"):
+        bg = Image.new("RGB", im.size, _FLATTEN_BG)
+        bg.paste(im, mask=im.split()[-1] if "A" in im.mode else None)
+        im = bg
+    elif im.mode != "RGB":
+        im = im.convert("RGB")
+    buf = BytesIO()
+    im.save(buf, "JPEG", quality=82, optimize=True)
+    return buf.getvalue()
+
+
 def _generate_image_thumb(media: Path, size: int) -> bytes:
     with Image.open(media) as im:
-        im = ImageOps.exif_transpose(im)
-        im.thumbnail((size, size), Image.Resampling.LANCZOS)
-        if im.mode in ("RGBA", "LA", "P"):
-            bg = Image.new("RGB", im.size, (24, 24, 28))
-            bg.paste(im, mask=im.split()[-1] if "A" in im.mode else None)
-            im = bg
-        elif im.mode != "RGB":
-            im = im.convert("RGB")
-        buf = BytesIO()
-        im.save(buf, "JPEG", quality=82, optimize=True)
-        return buf.getvalue()
+        return _render_thumb(im, size)
 
 
 def thumbnail_bytes(media: Path, size: int = 400) -> bytes | None:
@@ -111,16 +121,6 @@ def thumbnail_bytes_from_raw(raw: bytes, size: int = 400) -> bytes | None:
     """
     try:
         with Image.open(BytesIO(raw)) as im:
-            im = ImageOps.exif_transpose(im)
-            im.thumbnail((size, size), Image.Resampling.LANCZOS)
-            if im.mode in ("RGBA", "LA", "P"):
-                bg = Image.new("RGB", im.size, (24, 24, 28))
-                bg.paste(im, mask=im.split()[-1] if "A" in im.mode else None)
-                im = bg
-            elif im.mode != "RGB":
-                im = im.convert("RGB")
-            buf = BytesIO()
-            im.save(buf, "JPEG", quality=82, optimize=True)
-            return buf.getvalue()
+            return _render_thumb(im, size)
     except Exception:
         return None

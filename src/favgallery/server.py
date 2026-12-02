@@ -22,6 +22,7 @@ from favgallery.context import AppContext
 from favgallery.db import Database
 from favgallery.dedup import DedupRunner, VisualDedupRunner
 from favgallery.gallerydl_config import write_gallerydl_config
+from favgallery.paths import default_library_root, env_first, library_root_env
 from favgallery.proxy import CdnProxy
 from favgallery.r2 import R2Client, r2_config_from_env
 from favgallery.routers import admin as admin_router
@@ -150,19 +151,6 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 ASSET_VERSION = _resolve_asset_version(_STATIC_DIR)
 
 
-def _env_first(*names: str) -> str:
-    """Return the first non-empty value among the given env var names.
-
-    Rename transition (2026-06-10): new FAVGALLERY_* vars take precedence,
-    legacy ARCHIVE_* vars keep working until Railway env is migrated.
-    """
-    for name in names:
-        value = os.environ.get(name, "")
-        if value:
-            return value
-    return ""
-
-
 def _make_basic_auth_middleware():
     """Return an HTTP Basic auth middleware if FAVGALLERY_USER/FAVGALLERY_PASSWORD
     (or legacy ARCHIVE_USER/ARCHIVE_PASSWORD) are set.
@@ -173,8 +161,8 @@ def _make_basic_auth_middleware():
     """
 
     async def basic_auth_middleware(request: Request, call_next):
-        auth_user = _env_first("FAVGALLERY_USER", "ARCHIVE_USER")
-        auth_password = _env_first("FAVGALLERY_PASSWORD", "ARCHIVE_PASSWORD")
+        auth_user = env_first("FAVGALLERY_USER", "ARCHIVE_USER")
+        auth_password = env_first("FAVGALLERY_PASSWORD", "ARCHIVE_PASSWORD")
 
         if not auth_user or not auth_password:
             # Auth not configured — pass through (local / dev use).
@@ -501,13 +489,8 @@ def create_app(
 # falling back to the default portable/installed path.
 # ---------------------------------------------------------------------------
 def _module_level_app() -> FastAPI:
-    library_root_env = _env_first("FAVGALLERY_LIBRARY_ROOT", "ARCHIVE_LIBRARY_ROOT")
-    if library_root_env:
-        library_root = Path(library_root_env)
-    else:
-        from favgallery.paths import default_library_root
-
-        library_root = default_library_root()
+    configured = library_root_env()
+    library_root = Path(configured) if configured else default_library_root()
     return create_app(library_root=library_root)
 
 

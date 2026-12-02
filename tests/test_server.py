@@ -124,16 +124,30 @@ def test_basic_auth_mixed_old_new_env_pair(
 
 @pytest.mark.unit
 def test_env_first_returns_first_non_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    from favgallery.server import _env_first
+    from favgallery.paths import env_first
 
     monkeypatch.delenv("FAVGALLERY_TEST_A", raising=False)
     monkeypatch.setenv("FAVGALLERY_TEST_B", "fallback-value")
-    assert _env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == "fallback-value"
+    assert env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == "fallback-value"
     monkeypatch.setenv("FAVGALLERY_TEST_A", "primary-value")
-    assert _env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == "primary-value"
+    assert env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == "primary-value"
     monkeypatch.delenv("FAVGALLERY_TEST_A", raising=False)
     monkeypatch.delenv("FAVGALLERY_TEST_B", raising=False)
-    assert _env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == ""
+    assert env_first("FAVGALLERY_TEST_A", "FAVGALLERY_TEST_B") == ""
+
+
+@pytest.mark.unit
+def test_library_root_env_prefers_new_name_then_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from favgallery.paths import library_root_env
+
+    monkeypatch.setenv("FAVGALLERY_LIBRARY_ROOT", "")
+    monkeypatch.setenv("ARCHIVE_LIBRARY_ROOT", "/legacy/library")
+    assert library_root_env() == "/legacy/library"
+    monkeypatch.setenv("FAVGALLERY_LIBRARY_ROOT", "/new/library")
+    assert library_root_env() == "/new/library"
+    monkeypatch.delenv("FAVGALLERY_LIBRARY_ROOT")
+    monkeypatch.delenv("ARCHIVE_LIBRARY_ROOT")
+    assert library_root_env() == ""
 
 
 @pytest.fixture
