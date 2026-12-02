@@ -52,9 +52,8 @@ def build_sync_config(library_root: Path, ffmpeg_location: str) -> dict:
     }
 
 
-def _resolve_ffmpeg_location(library_root: Path) -> str:
-    """ffmpeg is resolved from PATH (Railway image / local install)."""
-    return "ffmpeg"
+#: ffmpeg is resolved from PATH (apt-installed in the Docker image / local install).
+_FFMPEG_LOCATION = "ffmpeg"
 
 
 def write_gallerydl_config(config_path: Path, library_root: Path) -> None:
@@ -64,7 +63,7 @@ def write_gallerydl_config(config_path: Path, library_root: Path) -> None:
     fixes stale paths (cookies, ffmpeg, base-directory, archive). No-op when the
     file already matches the desired config.
     """
-    desired = build_sync_config(library_root, _resolve_ffmpeg_location(library_root))
+    desired = build_sync_config(library_root, _FFMPEG_LOCATION)
     config_path.parent.mkdir(parents=True, exist_ok=True)
     if config_path.exists():
         try:

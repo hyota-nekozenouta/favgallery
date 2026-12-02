@@ -73,7 +73,7 @@ class SyncRunner:
         """gallery-dl is always available (a locked dependency in uv.lock)."""
         return True
 
-    def start(self, *, extra_args: list[str] | None = None) -> bool:
+    def start(self) -> bool:
         """Kick off a sync if none is in flight. Returns False if already running."""
         with self._lock:
             if self.state.running:

@@ -16,30 +16,6 @@ def db(tmp_path: Path) -> Database:
     return Database(tmp_path / "x.sqlite")
 
 
-@pytest.mark.unit
-def test_create_list_returns_summary(db: Database) -> None:
-    row = db.create_list("お気に入り")
-    assert row.id > 0
-    assert row.name == "お気に入り"
-    assert row.item_count == 0
-
-
-@pytest.mark.unit
-def test_lists_listed_in_creation_order(db: Database) -> None:
-    a = db.create_list("a")
-    b = db.create_list("b")
-    rows = db.lists()
-    assert [r.name for r in rows] == ["a", "b"]
-    assert rows[0].id == a.id
-    assert rows[1].id == b.id
-
-
-@pytest.mark.unit
-def test_create_list_rejects_blank(db: Database) -> None:
-    with pytest.raises(ValueError):
-        db.create_list("   ")
-
-
 def _upsert(db: Database, tweet_id: str, num: int) -> None:
     db.upsert_post(
         tweet_id=tweet_id,
@@ -108,59 +84,17 @@ def test_list_items_migrate_to_post_favorites_once(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_create_list_unique_constraint(db: Database) -> None:
-    import sqlite3
-
-    db.create_list("dup")
-    with pytest.raises(sqlite3.IntegrityError):
-        db.create_list("dup")
-
-
-@pytest.mark.unit
-def test_add_item_idempotent(db: Database) -> None:
-    lst = db.create_list("a")
-    assert db.add_item(lst.id, "111", 1) is True
-    assert db.add_item(lst.id, "111", 1) is False
-    assert db.lists()[0].item_count == 1
-
-
-@pytest.mark.unit
-def test_remove_item(db: Database) -> None:
-    lst = db.create_list("a")
-    db.add_item(lst.id, "111", 1)
-    assert db.remove_item(lst.id, "111", 1) is True
-    assert db.remove_item(lst.id, "111", 1) is False
-
-
-@pytest.mark.unit
-def test_lists_for_post(db: Database) -> None:
-    a = db.create_list("a")
-    b = db.create_list("b")
-    db.add_item(a.id, "111", 1)
-    db.add_item(b.id, "111", 1)
-    db.add_item(b.id, "222", 1)
-    assert sorted(db.lists_for_post("111", 1)) == sorted([a.id, b.id])
-    assert db.lists_for_post("222", 1) == [b.id]
-
-
-@pytest.mark.unit
-def test_posts_in_list(db: Database) -> None:
-    a = db.create_list("a")
-    db.add_item(a.id, "111", 1)
-    db.add_item(a.id, "111", 2)
-    keys = db.posts_in_list(a.id)
-    assert ("111", 1) in keys
-    assert ("111", 2) in keys
-
-
-@pytest.mark.unit
-def test_delete_list_cascades_items(db: Database) -> None:
-    a = db.create_list("a")
-    db.add_item(a.id, "111", 1)
-    assert db.delete_list(a.id) is True
-    assert db.lists() == []
-    # subsequent add to dead list should be ignored or raise; either way no rows leak
-    assert db.lists_for_post("111", 1) == []
+def test_remove_item_from_all_lists_clears_leftover_legacy_rows(db: Database) -> None:
+    # Legacy named-list rows only exist in old databases now, so seed them raw.
+    db._conn.execute("INSERT INTO lists (id, name, created_at) VALUES (1, 'a', 1), (2, 'b', 2)")
+    db._conn.execute(
+        "INSERT INTO list_items (list_id, tweet_id, num, added_at) VALUES "
+        "(1, '111', 1, 10), (2, '111', 1, 11), (2, '111', 2, 12)"
+    )
+    assert db.remove_item_from_all_lists("111", 1) == 2
+    assert db.remove_item_from_all_lists("111", 1) == 0
+    remaining = db._conn.execute("SELECT list_id, tweet_id, num FROM list_items").fetchall()
+    assert remaining == [(2, "111", 2)]
 
 
 @pytest.mark.unit

@@ -30,16 +30,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--auto-sync",
         action="store_true",
-        help="Run xlikes.exe sync at startup. Off by default — sync only when "
-        "the user clicks the sidebar 'sync' button.",
+        help="Start a likes sync (gallery-dl) at startup. Off by default — sync "
+        "only when the user clicks the sidebar 'sync' button.",
     )
     return p
-
-
-def _pick_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _wait_for_server(host: str, port: int, *, timeout: float = 10.0) -> bool:

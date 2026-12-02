@@ -1,4 +1,4 @@
-"""SQLite layer for lists and the home-timeline cache."""
+"""SQLite layer: posts, favorites, books, dedup hashes, settings and the timeline cache."""
 
 from __future__ import annotations
 
@@ -171,14 +171,6 @@ class BookPage:
 
 
 @dataclass(frozen=True)
-class ListSummary:
-    id: int
-    name: str
-    created_at: int
-    item_count: int
-
-
-@dataclass(frozen=True)
 class TimelinePost:
     tweet_id: str
     num: int
@@ -297,54 +289,10 @@ class Database:
         with self._lock:
             self._conn.close()
 
-    # --- Lists ---------------------------------------------------------
-
-    def lists(self) -> list[ListSummary]:
-        sql = """
-            SELECT l.id, l.name, l.created_at, COUNT(li.tweet_id) AS n
-              FROM lists l
-              LEFT JOIN list_items li ON li.list_id = l.id
-          GROUP BY l.id, l.name, l.created_at
-          ORDER BY l.created_at ASC
-        """
-        with self._lock:
-            rows = self._conn.execute(sql).fetchall()
-        return [ListSummary(id=r[0], name=r[1], created_at=r[2], item_count=r[3]) for r in rows]
-
-    def create_list(self, name: str) -> ListSummary:
-        name = name.strip()
-        if not name:
-            raise ValueError("name must be non-empty")
-        now = int(time.time())
-        with self._lock:
-            cur = self._conn.execute(
-                "INSERT INTO lists (name, created_at) VALUES (?, ?)", (name, now)
-            )
-            list_id = cur.lastrowid
-        return ListSummary(id=int(list_id or 0), name=name, created_at=now, item_count=0)
-
-    def delete_list(self, list_id: int) -> bool:
-        with self._lock:
-            cur = self._conn.execute("DELETE FROM lists WHERE id = ?", (list_id,))
-            return cur.rowcount > 0
-
-    def add_item(self, list_id: int, tweet_id: str, num: int) -> bool:
-        now = int(time.time())
-        with self._lock:
-            cur = self._conn.execute(
-                "INSERT OR IGNORE INTO list_items (list_id, tweet_id, num, added_at) "
-                "VALUES (?, ?, ?, ?)",
-                (list_id, tweet_id, num, now),
-            )
-            return cur.rowcount > 0
-
-    def remove_item(self, list_id: int, tweet_id: str, num: int) -> bool:
-        with self._lock:
-            cur = self._conn.execute(
-                "DELETE FROM list_items WHERE list_id = ? AND tweet_id = ? AND num = ?",
-                (list_id, tweet_id, num),
-            )
-            return cur.rowcount > 0
+    # --- Legacy lists ----------------------------------------------------
+    # The named-list feature was folded into post favorites (see _migrate).
+    # The lists / list_items tables stay so the one-time migration can read
+    # them; deleting a post still clears its leftover list_items rows.
 
     def remove_item_from_all_lists(self, tweet_id: str, num: int) -> int:
         with self._lock:
@@ -353,27 +301,6 @@ class Database:
                 (tweet_id, num),
             )
             return cur.rowcount
-
-    def lists_for_post(self, tweet_id: str, num: int) -> list[int]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT list_id FROM list_items WHERE tweet_id = ? AND num = ?",
-                (tweet_id, num),
-            ).fetchall()
-        return [r[0] for r in rows]
-
-    def posts_in_list(self, list_id: int) -> set[tuple[str, int]]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT tweet_id, num FROM list_items WHERE list_id = ?", (list_id,)
-            ).fetchall()
-        return {(r[0], int(r[1])) for r in rows}
-
-    def all_listed_post_keys(self) -> set[tuple[str, int]]:
-        """Return the set of (tweet_id, num) that appear in any list."""
-        with self._lock:
-            rows = self._conn.execute("SELECT DISTINCT tweet_id, num FROM list_items").fetchall()
-        return {(r[0], int(r[1])) for r in rows}
 
     # --- Post favorites -------------------------------------------------
 
@@ -426,11 +353,6 @@ class Database:
                 "DELETE FROM post_favorites WHERE tweet_id = ? AND num = ?",
                 (tweet_id, num),
             )
-
-    def post_favorites_count(self) -> int:
-        with self._lock:
-            (n,) = self._conn.execute("SELECT COUNT(*) FROM post_favorites").fetchone()
-        return int(n)
 
     def get_favorite_authors(self) -> list[str]:
         """Return the saved favorite author list (stored in settings table)."""
@@ -848,16 +770,9 @@ class Database:
 
     # --- Book Tags & Favorites ------------------------------------------------
 
-    def book_tags(self, book_id: int) -> list[str]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT tag FROM book_tags WHERE book_id = ?", (book_id,)
-            ).fetchall()
-        return [r[0] for r in rows]
-
     def book_tags_bulk(self) -> dict[int, list[str]]:
-        """All book tags in one query — /api/books was N+1 (one book_tags()
-        call per book / 2026-06-10 perf Phase 1). Books without tags are
+        """All book tags in one query — /api/books was N+1 (one per-book tag
+        query per book / 2026-06-10 perf Phase 1). Books without tags are
         simply absent; callers use .get(id, [])."""
         with self._lock:
             rows = self._conn.execute(
