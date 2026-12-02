@@ -149,9 +149,7 @@ def api_author_unliked(
     unliked = [
         p
         for p in posts
-        if not p.favorited
-        and p.tweet_id not in local_tweet_ids
-        and p.tweet_id not in my_liked_ids
+        if not p.favorited and p.tweet_id not in local_tweet_ids and p.tweet_id not in my_liked_ids
     ]
     # has_more is heuristic: a full page implies there might be more.
     return JSONResponse(
@@ -222,8 +220,6 @@ def fav_authors_get(ctx: AppContext = Depends(get_context)) -> JSONResponse:
 
 
 @router.post("/api/favorite-authors")
-def fav_authors_set(
-    body: _FavAuthorsBody, ctx: AppContext = Depends(get_context)
-) -> JSONResponse:
+def fav_authors_set(body: _FavAuthorsBody, ctx: AppContext = Depends(get_context)) -> JSONResponse:
     ctx.db.set_favorite_authors(body.authors)
     return JSONResponse({"saved": True})

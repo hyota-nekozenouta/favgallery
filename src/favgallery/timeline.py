@@ -115,9 +115,7 @@ def fetch_author_media_posts(
     (videos are skipped, mirroring the home-timeline path).
     """
     url = f"https://x.com/{author_name}/media"
-    pairs = fetch_timeline_metadata(
-        gallerydl_config_path, url=url, range_spec=range_spec
-    )
+    pairs = fetch_timeline_metadata(gallerydl_config_path, url=url, range_spec=range_spec)
     now = int(time.time())
     posts: list[TimelinePost] = []
     for u, meta in pairs:

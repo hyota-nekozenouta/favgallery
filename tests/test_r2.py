@@ -141,9 +141,7 @@ def test_r2_client_generate_presigned_get_url_custom_ttl() -> None:
 
 @pytest.mark.unit
 def test_r2_client_raises_import_error_without_boto3() -> None:
-    cfg = R2Config(
-        account_id="a", access_key_id="k", secret_access_key="s", bucket_name="b"
-    )
+    cfg = R2Config(account_id="a", access_key_id="k", secret_access_key="s", bucket_name="b")
     with patch.dict("sys.modules", {"boto3": None}), pytest.raises(ImportError, match="boto3"):
         R2Client(cfg)
 
@@ -169,9 +167,7 @@ def test_api_media_serves_local_file_when_r2_not_configured(
 
 
 @pytest.mark.integration
-def test_api_media_rejects_path_escape(
-    monkeypatch: pytest.MonkeyPatch, fake_library: Path
-) -> None:
+def test_api_media_rejects_path_escape(monkeypatch: pytest.MonkeyPatch, fake_library: Path) -> None:
     for var in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"):
         monkeypatch.delenv(var, raising=False)
     app = create_app(library_root=fake_library, scan_in_background=False)
@@ -259,9 +255,7 @@ def test_api_media_redirect_carries_no_etag(
 
     # Even if a client replays a stale validator, it must get a fresh redirect.
     mock_r2.generate_presigned_get_url.reset_mock()
-    again = client.get(
-        media_url, headers={"If-None-Match": 'W/"whatever"'}, follow_redirects=False
-    )
+    again = client.get(media_url, headers={"If-None-Match": 'W/"whatever"'}, follow_redirects=False)
     assert again.status_code == 302
     assert again.headers["cache-control"] == "private, max-age=300"
     mock_r2.generate_presigned_get_url.assert_called_once()

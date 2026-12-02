@@ -95,9 +95,7 @@ def _post_payload(p: Post, favorite_keys: set[tuple[str, int]] | None = None) ->
     )
 
 
-def _timeline_payload(
-    p: TimelinePost, favorite_keys: set[tuple[str, int]] | None = None
-) -> dict:
+def _timeline_payload(p: TimelinePost, favorite_keys: set[tuple[str, int]] | None = None) -> dict:
     return _base_payload(
         favorite_keys=favorite_keys,
         tweet_id=p.tweet_id,

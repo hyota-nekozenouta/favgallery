@@ -87,9 +87,7 @@ def api_me_likes_sync(
         ctx.me_likes_state["last_started"] = time.time()
         ctx.me_likes_state["last_error"] = None
         ctx.me_likes_state["last_added"] = 0
-    threading.Thread(
-        target=_me_likes_worker, args=(ctx, username, range_spec), daemon=True
-    ).start()
+    threading.Thread(target=_me_likes_worker, args=(ctx, username, range_spec), daemon=True).start()
     return JSONResponse({"started": True})
 
 

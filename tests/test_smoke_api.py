@@ -34,6 +34,7 @@ def smoke_client(fake_library: Path) -> TestClient:
 # Global: app version header
 # ---------------------------------------------------------------------------
 
+
 def test_x_app_version_matches_pyproject(smoke_client: TestClient) -> None:
     """X-App-Version header is the published version → `curl -sI` external check."""
     expected = _pkg_version("favgallery")
@@ -49,6 +50,7 @@ def test_x_app_version_present_on_api(smoke_client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 # Initial load (likes tab)
 # ---------------------------------------------------------------------------
+
 
 def test_index_returns_200(smoke_client: TestClient) -> None:
     r = smoke_client.get("/")
@@ -70,6 +72,7 @@ def test_library_returns_index_shape(smoke_client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 # Posts grid: infinite scroll + every documented filter
 # ---------------------------------------------------------------------------
+
 
 def test_posts_default_listing(smoke_client: TestClient) -> None:
     r = smoke_client.get("/api/posts")
@@ -147,6 +150,7 @@ def test_favorite_authors_default_empty(smoke_client: TestClient) -> None:
 # Post favorites + favorite filter on /api/posts
 # ---------------------------------------------------------------------------
 
+
 def test_post_favorite_and_filter(smoke_client: TestClient) -> None:
     """Favorite a post → /api/posts?favorite=1 returns only that post."""
     r = smoke_client.post("/api/posts/1001/1/favorite")
@@ -162,6 +166,7 @@ def test_post_favorite_and_filter(smoke_client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 # Bookshelf (books)
 # ---------------------------------------------------------------------------
+
 
 def test_books_index(smoke_client: TestClient) -> None:
     r = smoke_client.get("/api/books")
@@ -189,6 +194,7 @@ def test_books_index_status(smoke_client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 # Timeline (フォロー中) tab
 # ---------------------------------------------------------------------------
+
 
 def test_timeline_default(smoke_client: TestClient) -> None:
     r = smoke_client.get("/api/timeline")
@@ -231,6 +237,7 @@ def test_timeline_last_seen_round_trip(smoke_client: TestClient) -> None:
 # Settings popover (⚙) — cookie + me + storage
 # ---------------------------------------------------------------------------
 
+
 def test_cookies_status(smoke_client: TestClient) -> None:
     r = smoke_client.get("/api/cookies/status")
     assert r.status_code == 200
@@ -254,6 +261,7 @@ def test_admin_storage_status(smoke_client: TestClient) -> None:
 # ---------------------------------------------------------------------------
 # Remote diagnostic: client-log receiver
 # ---------------------------------------------------------------------------
+
 
 def test_client_log_accepts_post(smoke_client: TestClient) -> None:
     """Phone JS errors POST here → Railway logs. Must always 204."""

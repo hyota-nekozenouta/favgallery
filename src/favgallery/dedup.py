@@ -180,11 +180,7 @@ def index_phashes(
     on_progress: Callable[[int, int], None] | None = None,
 ) -> int:
     """Compute pHash for image files not yet indexed. Returns total image files seen."""
-    files = [
-        p
-        for p in _iter_media_files(library_root)
-        if p.suffix.lower() in IMAGE_SUFFIXES
-    ]
+    files = [p for p in _iter_media_files(library_root) if p.suffix.lower() in IMAGE_SUFFIXES]
     total = len(files)
     library_root_resolved = library_root.resolve()
     already_indexed = {r[0] for r in db.all_phashes()}

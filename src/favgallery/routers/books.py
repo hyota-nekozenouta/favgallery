@@ -215,9 +215,7 @@ def api_set_book_tags(
 
 
 @router.post("/api/books/{book_id}/favorite")
-def api_toggle_book_favorite(
-    book_id: int, ctx: AppContext = Depends(get_context)
-) -> JSONResponse:
+def api_toggle_book_favorite(book_id: int, ctx: AppContext = Depends(get_context)) -> JSONResponse:
     if ctx.db.get_book(book_id) is None:
         raise HTTPException(status_code=404, detail="book not found")
     new_state = ctx.db.toggle_book_favorite(book_id)

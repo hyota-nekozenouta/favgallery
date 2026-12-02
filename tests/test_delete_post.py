@@ -51,9 +51,7 @@ def test_delete_drops_post_from_index(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_delete_does_not_resurrect_after_reingest(
-    client: TestClient, fake_library: Path
-) -> None:
+def test_delete_does_not_resurrect_after_reingest(client: TestClient, fake_library: Path) -> None:
     """A deleted post must stay gone even after the index re-ingests sidecars.
 
     Regression for the DB-index migration: if the sidecar survives the delete,

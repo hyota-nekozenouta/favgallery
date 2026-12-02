@@ -31,6 +31,7 @@ def _make_scraper(num_pages: int):
             Image.new("RGB", (64, 64), color=(i * 30 % 255, 80, 120)).save(p)
             files.append(p)
         return files
+
     return _scrape
 
 
@@ -73,9 +74,7 @@ def test_import_creates_book_via_scrape_fallback(
 
 
 @pytest.mark.integration
-def test_import_no_images_marks_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_import_no_images_marks_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("favgallery.book_importer.subprocess.run", _no_gallery_dl)
     monkeypatch.setattr("favgallery.book_importer.scrape_images_from_html", _make_scraper(0))
 

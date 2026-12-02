@@ -33,9 +33,7 @@ async def api_media(
                 headers={"ETag": etag, "Cache-Control": ctx.immutable_cache},
             )
         # FileResponse.set_stat_headers uses setdefault, so our ETag is preserved.
-        return FileResponse(
-            target, headers={"Cache-Control": ctx.immutable_cache, "ETag": etag}
-        )
+        return FileResponse(target, headers={"Cache-Control": ctx.immutable_cache, "ETag": etag})
 
     if ctx.r2_client is not None:
         try:

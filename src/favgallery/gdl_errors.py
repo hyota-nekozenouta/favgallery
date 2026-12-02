@@ -59,9 +59,7 @@ AUTH_FAILURE_MESSAGE = (
 # gallery-dl exception classes that mean "auth/cookies problem". Matched by name
 # across the MRO so we don't have to import gallery_dl here (keeps this module
 # import-light) and so subclasses (AuthRequired < AuthorizationError) are covered.
-_AUTH_EXC_NAMES = frozenset(
-    {"AuthorizationError", "AuthRequired", "AuthenticationError"}
-)
+_AUTH_EXC_NAMES = frozenset({"AuthorizationError", "AuthRequired", "AuthenticationError"})
 
 # gallery-dl's own logger plus the extractor category loggers we care about.
 _GDL_LOGGER_NAMES = ("gallery_dl", "gallery-dl", "twitter")

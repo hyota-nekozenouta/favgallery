@@ -117,9 +117,7 @@ def test_refresher_runs_via_mocked_fetch(db: Database, tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_refresher_flags_auth_error_when_cookies_rejected(
-    db: Database, tmp_path: Path
-) -> None:
+def test_refresher_flags_auth_error_when_cookies_rejected(db: Database, tmp_path: Path) -> None:
     r = TimelineRefresher(db, tmp_path / "config.json")
 
     def _fake_fetch(_config_path: Path, *, url: str, range_spec: str) -> list:
@@ -136,9 +134,7 @@ def test_refresher_flags_auth_error_when_cookies_rejected(
 
 
 @pytest.mark.unit
-def test_refresher_flags_auth_error_on_expired_cookie_abort(
-    db: Database, tmp_path: Path
-) -> None:
+def test_refresher_flags_auth_error_on_expired_cookie_abort(db: Database, tmp_path: Path) -> None:
     # Expired-but-present cookies surface as AbortExtraction (NOT an auth type);
     # only the message identifies it. The refresher must still flag auth_error.
     r = TimelineRefresher(db, tmp_path / "config.json")

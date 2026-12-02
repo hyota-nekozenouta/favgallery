@@ -229,6 +229,7 @@ class Database:
     def _migrate(self) -> None:
         """Apply additive schema migrations that cannot go in SCHEMA (ALTER TABLE)."""
         import contextlib
+
         with self._lock:
             with contextlib.suppress(Exception):
                 self._conn.execute("ALTER TABLE media_hashes ADD COLUMN phash TEXT")
@@ -337,9 +338,7 @@ class Database:
     def all_listed_post_keys(self) -> set[tuple[str, int]]:
         """Return the set of (tweet_id, num) that appear in any list."""
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT DISTINCT tweet_id, num FROM list_items"
-            ).fetchall()
+            rows = self._conn.execute("SELECT DISTINCT tweet_id, num FROM list_items").fetchall()
         return {(r[0], int(r[1])) for r in rows}
 
     # --- Post favorites -------------------------------------------------
@@ -384,9 +383,7 @@ class Database:
 
     def favorite_post_keys(self) -> set[tuple[str, int]]:
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT tweet_id, num FROM post_favorites"
-            ).fetchall()
+            rows = self._conn.execute("SELECT tweet_id, num FROM post_favorites").fetchall()
         return {(str(tweet_id), int(num)) for tweet_id, num in rows}
 
     def remove_post_favorite(self, tweet_id: str, num: int) -> None:
@@ -404,6 +401,7 @@ class Database:
     def get_favorite_authors(self) -> list[str]:
         """Return the saved favorite author list (stored in settings table)."""
         import json as _json
+
         raw = self.get_setting("favorite_authors")
         if raw:
             try:
@@ -415,6 +413,7 @@ class Database:
     def set_favorite_authors(self, authors: list[str]) -> None:
         """Persist the favorite author list to the settings table."""
         import json as _json
+
         self.set_setting("favorite_authors", _json.dumps(authors, ensure_ascii=False))
 
     # --- Timeline cache ------------------------------------------------
@@ -721,12 +720,27 @@ class Database:
                 hashtags_json=excluded.hashtags_json
         """
         with self._lock:
-            self._conn.execute(sql, (
-                tweet_id, num, rel_media, media_type, extension,
-                width, height, date, author_name, author_nick, content,
-                favorite_count, view_count, int(sensitive), lang,
-                json.dumps(list(hashtags), ensure_ascii=False),
-            ))
+            self._conn.execute(
+                sql,
+                (
+                    tweet_id,
+                    num,
+                    rel_media,
+                    media_type,
+                    extension,
+                    width,
+                    height,
+                    date,
+                    author_name,
+                    author_nick,
+                    content,
+                    favorite_count,
+                    view_count,
+                    int(sensitive),
+                    lang,
+                    json.dumps(list(hashtags), ensure_ascii=False),
+                ),
+            )
 
     def all_posts(self) -> list[tuple]:
         """Return all posts as raw tuples for Index construction."""
@@ -898,9 +912,7 @@ class Database:
 
     # --- Book fingerprints (duplicate detection) --------------------------
 
-    def get_book_hash(
-        self, book_id: int
-    ) -> tuple[int, str | None, list[tuple[int, str]]] | None:
+    def get_book_hash(self, book_id: int) -> tuple[int, str | None, list[tuple[int, str]]] | None:
         """Return (page_count, cover_phash, [(page_num, phash), ...]) or None."""
         with self._lock:
             r = self._conn.execute(

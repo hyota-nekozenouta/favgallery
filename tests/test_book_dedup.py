@@ -56,6 +56,7 @@ def _make_book_on_disk(db: Database, lib: Path, title: str, seeds: list[int]) ->
 # sample_page_nums
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.unit
 def test_sample_page_nums_empty_for_tiny_books() -> None:
     assert sample_page_nums(0) == []
@@ -126,6 +127,7 @@ def test_small_book_matches_on_cover_alone() -> None:
 # DB round-trip + find_duplicate_book
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.unit
 def test_book_hash_roundtrip(db: Database) -> None:
     book = db.create_book("t", None, 5)
@@ -139,8 +141,11 @@ def test_book_hash_roundtrip(db: Database) -> None:
     assert db.get_book_hash(book.id) == (5, "abc", [(2, "d1"), (3, "d2")])
     # upsert overwrites
     db.upsert_book_hash(
-        book_id=book.id, page_count=6, cover_phash="xyz",
-        sample_phashes=[], indexed_at=200,
+        book_id=book.id,
+        page_count=6,
+        cover_phash="xyz",
+        sample_phashes=[],
+        indexed_at=200,
     )
     assert db.get_book_hash(book.id) == (6, "xyz", [])
 
@@ -165,14 +170,15 @@ def test_find_duplicate_book(db: Database) -> None:
     )
 
     assert find_duplicate_book(db, 5, cover, samples) == (book.id, "orig")
-    assert find_duplicate_book(db, 6, cover, samples) is None          # different page_count
+    assert find_duplicate_book(db, 6, cover, samples) is None  # different page_count
     assert find_duplicate_book(db, 5, "ffffffffffffffff", samples) is None  # different cover
-    assert find_duplicate_book(db, 5, None, samples) is None           # no cover to verify
+    assert find_duplicate_book(db, 5, None, samples) is None  # no cover to verify
 
 
 # ---------------------------------------------------------------------------
 # Real images: index_book + fingerprint_for_ordered_files
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.unit
 def test_real_image_book_dedup_end_to_end(tmp_path: Path, db: Database) -> None:

@@ -39,9 +39,7 @@ _MSG_BAD_FORMAT = (
     "[タブ区切り・auth_token を含む] を貼り付けてください。"
 )
 _MSG_NOT_SET = "cookies が未設定です。"
-_MSG_NO_USERNAME = (
-    "X ユーザー名が未設定です。ユーザー名を保存してから接続テストしてください。"
-)
+_MSG_NO_USERNAME = "X ユーザー名が未設定です。ユーザー名を保存してから接続テストしてください。"
 _MSG_AUTH_FAIL = "cookie が失効・無効です。X に再ログインして cookies を更新してください。"
 _MSG_OK = "認証OK。cookie は有効です。"
 _MSG_RATE_LIMITED = (
@@ -154,9 +152,7 @@ def cookies_verify(ctx: AppContext = Depends(get_context)) -> JSONResponse:
         return JSONResponse({"ok": False, "auth_error": False, "message": _MSG_NOT_SET})
     username = ctx.me_username()
     if not username:
-        return JSONResponse(
-            {"ok": False, "auth_error": False, "message": _MSG_NO_USERNAME}
-        )
+        return JSONResponse({"ok": False, "auth_error": False, "message": _MSG_NO_USERNAME})
     if not ctx.gdl_lock.acquire(timeout=_GDL_LOCK_TIMEOUT_S):
         _log.info("verify result: busy (gdl_lock held)")
         return JSONResponse({"ok": False, "auth_error": False, "message": _MSG_BUSY})
@@ -168,14 +164,10 @@ def cookies_verify(ctx: AppContext = Depends(get_context)) -> JSONResponse:
         text = f"{type(exc).__name__}: {exc}".lower()
         if any(token in text for token in _RATE_LIMIT_TOKENS):
             _log.info("verify result: rate-limited (%s)", text[:200])
-            return JSONResponse(
-                {"ok": False, "auth_error": False, "message": _MSG_RATE_LIMITED}
-            )
+            return JSONResponse({"ok": False, "auth_error": False, "message": _MSG_RATE_LIMITED})
         if is_auth_failure(exc):
             _log.info("verify result: auth failure (%s)", text[:200])
-            return JSONResponse(
-                {"ok": False, "auth_error": True, "message": _MSG_AUTH_FAIL}
-            )
+            return JSONResponse({"ok": False, "auth_error": True, "message": _MSG_AUTH_FAIL})
         # Exception text can carry internals (file paths, upstream response
         # snippets) — log it server-side, return only the exception type.
         msg = f"確認に失敗しました ({type(exc).__name__})。詳細はサーバーログを確認してください。"

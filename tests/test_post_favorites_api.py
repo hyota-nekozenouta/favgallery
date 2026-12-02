@@ -26,9 +26,7 @@ def test_posts_payload_marks_favorite(client: TestClient) -> None:
     client.post("/api/posts/1001/1/favorite")
 
     items = client.get("/api/posts").json()["items"]
-    favorites = {
-        (item["tweet_id"], item["num"]): item["is_favorite"] for item in items
-    }
+    favorites = {(item["tweet_id"], item["num"]): item["is_favorite"] for item in items}
     assert favorites[("1001", 1)] is True
     assert all(value is False for key, value in favorites.items() if key != ("1001", 1))
 
@@ -39,9 +37,7 @@ def test_posts_filter_by_favorite(client: TestClient) -> None:
 
     favorites = client.get("/api/posts?favorite=1").json()
     assert favorites["total"] == 1
-    assert [(item["tweet_id"], item["num"]) for item in favorites["items"]] == [
-        ("1001", 1)
-    ]
+    assert [(item["tweet_id"], item["num"]) for item in favorites["items"]] == [("1001", 1)]
 
     all_posts = client.get("/api/posts").json()
     assert all_posts["total"] == 4
@@ -74,4 +70,3 @@ def test_favorite_explicit_on_is_idempotent(client: TestClient) -> None:
     assert client.post("/api/posts/1001/1/favorite?on=0").json() == {"favorite": False}
     assert client.post("/api/posts/1001/1/favorite?on=0").json() == {"favorite": False}
     assert client.get("/api/posts?favorite=1").json()["total"] == 0
-

@@ -114,14 +114,10 @@ def test_env_does_not_overwrite_existing_cookies(tmp_path: Path, monkeypatch) ->
 
 
 @pytest.mark.integration
-def test_verify_ok_when_probe_returns_ids(
-    client: TestClient, monkeypatch
-) -> None:
+def test_verify_ok_when_probe_returns_ids(client: TestClient, monkeypatch) -> None:
     client.post("/api/cookies", json={"content": VALID_COOKIES})
     client.post("/api/me", json={"username": "hyota"})
-    monkeypatch.setattr(
-        cookies_router, "fetch_my_liked_tweet_ids", lambda *a, **k: ["1234567890"]
-    )
+    monkeypatch.setattr(cookies_router, "fetch_my_liked_tweet_ids", lambda *a, **k: ["1234567890"])
     d = client.post("/api/cookies/verify").json()
     assert d["ok"] is True
     assert d["auth_error"] is False
@@ -152,9 +148,7 @@ def test_verify_reports_when_username_missing(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_verify_reports_rate_limit_without_auth_nag(
-    client: TestClient, monkeypatch
-) -> None:
+def test_verify_reports_rate_limit_without_auth_nag(client: TestClient, monkeypatch) -> None:
     """X 側レート制限は「cookie 失効」と区別して伝える (2026-06-10 接続テスト無反応 bug)。"""
     client.post("/api/cookies", json={"content": VALID_COOKIES})
     client.post("/api/me", json={"username": "hyota"})
@@ -170,9 +164,7 @@ def test_verify_reports_rate_limit_without_auth_nag(
 
 
 @pytest.mark.integration
-def test_verify_returns_busy_when_gdl_lock_held(
-    client: TestClient, monkeypatch
-) -> None:
+def test_verify_returns_busy_when_gdl_lock_held(client: TestClient, monkeypatch) -> None:
     """同期/タイムライン実行中はロック待ちで固まらず即「実行中」を返す。"""
     client.post("/api/cookies", json={"content": VALID_COOKIES})
     client.post("/api/me", json={"username": "hyota"})

@@ -249,9 +249,8 @@ def test_timeline_media_type_index_exists(tmp_path: Path) -> None:
     """/api/timeline?media_type= の SQL フィルタ用インデックス (perf Phase 1)。"""
     db = Database(tmp_path / "p.sqlite")
     names = {
-        r[0] for r in db._conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='index'"
-        ).fetchall()
+        r[0]
+        for r in db._conn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()
     }
     assert "timeline_posts_media_type" in names
 

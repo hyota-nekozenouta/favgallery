@@ -8,6 +8,7 @@ from ``r2_config_from_env`` and skip R2 operations.
 Install the optional dependency:
     pip install 'favgallery[cloud]'
 """
+
 from __future__ import annotations
 
 import os
@@ -52,8 +53,7 @@ class R2Client:
             import boto3  # type: ignore[import-untyped]
         except ImportError as exc:
             raise ImportError(
-                "boto3 is required for R2 storage. "
-                "Install it with: pip install 'favgallery[cloud]'"
+                "boto3 is required for R2 storage. Install it with: pip install 'favgallery[cloud]'"
             ) from exc
         from botocore.config import Config  # type: ignore[import-untyped]
 

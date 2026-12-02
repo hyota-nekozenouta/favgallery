@@ -156,9 +156,7 @@ class SyncRunner:
                 path.unlink()
                 deleted += 1
             except OSError as exc:
-                self.state.log_lines.append(
-                    f"[r2] local delete failed for {path.name}: {exc}"
-                )
+                self.state.log_lines.append(f"[r2] local delete failed for {path.name}: {exc}")
         if deleted:
             self.state.log_lines.append(f"[r2] local cleanup: {deleted} files deleted")
 
@@ -240,9 +238,7 @@ class SyncRunner:
         try:
             username = (self._db.get_setting(_MY_USERNAME_KEY) or "").strip()
             if not username:
-                raise RuntimeError(
-                    "X username not set — configure it via POST /api/me"
-                )
+                raise RuntimeError("X username not set — configure it via POST /api/me")
             if self._stop_event.is_set():
                 rc = 130  # interrupted before start
                 return
@@ -303,7 +299,10 @@ class SyncRunner:
             # Railway logs から同期の実結果を追跡できるようにする (2026-06-10 遠隔診断)
             logging.getLogger(__name__).info(
                 "sync finished: rc=%s added=%s auth_error=%s err=%s",
-                rc, added, auth, (err or "")[:200],
+                rc,
+                added,
+                auth,
+                (err or "")[:200],
             )
             with self._lock:
                 self.state.running = False

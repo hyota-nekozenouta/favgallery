@@ -230,9 +230,24 @@ def build_index_from_db(db: Database, library_root: Path) -> Index:
     index = Index(library_root=library_root)
     rows = db.all_posts()
     for r in rows:
-        tweet_id, num, rel_media, media_type, extension, width, height, \
-            date, author_name, author_nick, content, \
-            favorite_count, view_count, sensitive, lang, hashtags_json = r
+        (
+            tweet_id,
+            num,
+            rel_media,
+            media_type,
+            extension,
+            width,
+            height,
+            date,
+            author_name,
+            author_nick,
+            content,
+            favorite_count,
+            view_count,
+            sensitive,
+            lang,
+            hashtags_json,
+        ) = r
         hashtags = tuple(json.loads(hashtags_json or "[]"))
         media_path = library_root / rel_media.replace("/", os.sep)
         post = Post(

@@ -60,9 +60,7 @@ def _malloc_trim(before_mb: float | None) -> dict[str, object]:
 
 
 @router.get("/api/admin/meminfo")
-def admin_meminfo(
-    trim: int = 0, ctx: AppContext = Depends(get_context)
-) -> JSONResponse:
+def admin_meminfo(trim: int = 0, ctx: AppContext = Depends(get_context)) -> JSONResponse:
     body: dict[str, object] = {}
 
     body["rss_mb"] = _rss_mb()
