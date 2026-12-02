@@ -72,7 +72,7 @@ Railway ダッシュボード → **Variables** タブで以下を設定する:
 
 ### 1-5. デプロイ確認
 
-デプロイ完了後、Railway が発行した URL（例: `https://archive-xxxx.up.railway.app`）にアクセス。
+デプロイ完了後、Railway が発行した URL（例: `https://<サービス名>-xxxx.up.railway.app`）にアクセス。
 Basic 認証のダイアログが表示されれば成功。
 
 ---
@@ -157,7 +157,7 @@ DB と並んで置かれる。**ボリューム内なので再デプロイして
 （本番の Railway は Railpack でビルドする）:
 
 ```bash
-cd projects/favgallery
+cd favgallery
 
 # 依存をインストール
 uv sync

@@ -18,6 +18,7 @@ PYTHONPATH=src uv run uvicorn favgallery.server:app --reload --port 8000
 ```bash
 uv run python -m pytest -q
 uv run ruff check
+uv run ruff format --check
 ```
 
 フロントエンド（ES Modules）の静的検証:

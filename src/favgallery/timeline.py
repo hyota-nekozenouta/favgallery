@@ -111,8 +111,8 @@ def fetch_author_media_posts(
 ) -> list[TimelinePost]:
     """Fetch media metadata from https://x.com/{author}/media (download-free).
 
-    Returns parsed TimelinePost objects, filtered to displayable types
-    (videos are skipped, mirroring the home-timeline path).
+    Returns parsed TimelinePost objects, filtered to DISPLAYABLE_MEDIA_TYPES
+    (photo, animated_gif and video), mirroring the home-timeline path.
     """
     url = f"https://x.com/{author_name}/media"
     pairs = fetch_timeline_metadata(gallerydl_config_path, url=url, range_spec=range_spec)
