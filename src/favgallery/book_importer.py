@@ -25,7 +25,12 @@ from favgallery.scrapers import scrape_images_from_html
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp"}
 
 
-def _natural_key(name: str) -> list:
+def natural_key(name: str) -> list:
+    """Sort key that orders "page2" before "page10" (case-insensitive otherwise).
+
+    Shared by the URL importer and the multipart upload route so both put a
+    book's pages in the same order.
+    """
     return [int(c) if c.isdigit() else c.lower() for c in re.split(r"(\d+)", name)]
 
 
@@ -144,7 +149,7 @@ class BookImportQueue:
                 item["title"] = title
                 item["progress"] = "本棚に登録中..."
 
-            all_files.sort(key=lambda f: _natural_key(f.name))
+            all_files.sort(key=lambda f: natural_key(f.name))
 
             # Skip if this import duplicates a book already on the shelf. The tmp
             # files still exist here (before create + R2 upload), so we can

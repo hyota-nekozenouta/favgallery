@@ -16,14 +16,13 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import HTTPException, Request
 
+from favgallery.db import SETTING_MY_USERNAME
 from favgallery.scanner import Index, build_index_from_db, ingest_to_db
 
 if TYPE_CHECKING:
     from favgallery.db import Database
     from favgallery.proxy import CdnProxy
     from favgallery.r2 import R2Client
-
-_MY_USERNAME_KEY = "my_username"
 
 
 def is_sensitive_name(name: str) -> bool:
@@ -123,7 +122,7 @@ class AppContext:
 
     # --- misc helpers -------------------------------------------------------
     def me_username(self) -> str:
-        return (self.db.get_setting(_MY_USERNAME_KEY) or "").strip()
+        return (self.db.get_setting(SETTING_MY_USERNAME) or "").strip()
 
     def validate_rel_path(self, rel_path: str) -> None:
         """Raise HTTPException(400) if rel_path tries to escape the library root.

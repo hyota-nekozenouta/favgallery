@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import threading
@@ -202,6 +203,41 @@ class TimelinePost:
     favorited: bool = False
 
 
+# Column order shared by every timeline_posts SELECT and _timeline_post_from_row.
+_TIMELINE_COLUMNS = (
+    "tweet_id, num, fetched_at, date, author_name, author_nick, "
+    "author_avatar_url, content, media_url, thumb_url, media_type, "
+    "width, height, favorite_count, view_count, hashtags_json"
+)
+
+
+def _timeline_post_from_row(r: tuple) -> TimelinePost:
+    """Map one ``SELECT {_TIMELINE_COLUMNS}`` row to a TimelinePost (NULLs -> defaults)."""
+    return TimelinePost(
+        tweet_id=r[0],
+        num=r[1],
+        fetched_at=r[2],
+        date=r[3] or "",
+        author_name=r[4] or "",
+        author_nick=r[5] or "",
+        author_avatar_url=r[6] or "",
+        content=r[7] or "",
+        media_url=r[8] or "",
+        thumb_url=r[9] or "",
+        media_type=r[10] or "photo",
+        width=r[11],
+        height=r[12],
+        favorite_count=r[13] or 0,
+        view_count=r[14] or 0,
+        hashtags=tuple(json.loads(r[15] or "[]")),
+    )
+
+
+#: settings-table key holding the user's own X handle (POST /api/me). Read by
+#: AppContext.me_username and the likes sync; written by the me router.
+SETTING_MY_USERNAME = "my_username"
+
+
 class Database:
     """Thread-safe SQLite wrapper. One connection guarded by a lock."""
 
@@ -228,8 +264,6 @@ class Database:
 
     def _migrate(self) -> None:
         """Apply additive schema migrations that cannot go in SCHEMA (ALTER TABLE)."""
-        import contextlib
-
         with self._lock:
             with contextlib.suppress(Exception):
                 self._conn.execute("ALTER TABLE media_hashes ADD COLUMN phash TEXT")
@@ -400,21 +434,17 @@ class Database:
 
     def get_favorite_authors(self) -> list[str]:
         """Return the saved favorite author list (stored in settings table)."""
-        import json as _json
-
         raw = self.get_setting("favorite_authors")
         if raw:
             try:
-                return _json.loads(raw)
+                return json.loads(raw)
             except Exception:
                 pass
         return []
 
     def set_favorite_authors(self, authors: list[str]) -> None:
         """Persist the favorite author list to the settings table."""
-        import json as _json
-
-        self.set_setting("favorite_authors", _json.dumps(authors, ensure_ascii=False))
+        self.set_setting("favorite_authors", json.dumps(authors, ensure_ascii=False))
 
     # --- Timeline cache ------------------------------------------------
 
@@ -588,35 +618,13 @@ class Database:
         """All timeline rows for a given tweet, sorted by num ascending."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT tweet_id, num, fetched_at, date, author_name, author_nick, "
-                "author_avatar_url, content, media_url, thumb_url, media_type, "
-                "width, height, favorite_count, view_count, hashtags_json "
+                f"SELECT {_TIMELINE_COLUMNS} "
                 "FROM timeline_posts "
                 "WHERE tweet_id = ? "
                 "ORDER BY num ASC",
                 (tweet_id,),
             ).fetchall()
-        return [
-            TimelinePost(
-                tweet_id=r[0],
-                num=r[1],
-                fetched_at=r[2],
-                date=r[3] or "",
-                author_name=r[4] or "",
-                author_nick=r[5] or "",
-                author_avatar_url=r[6] or "",
-                content=r[7] or "",
-                media_url=r[8] or "",
-                thumb_url=r[9] or "",
-                media_type=r[10] or "photo",
-                width=r[11],
-                height=r[12],
-                favorite_count=r[13] or 0,
-                view_count=r[14] or 0,
-                hashtags=tuple(json.loads(r[15] or "[]")),
-            )
-            for r in rows
-        ]
+        return [_timeline_post_from_row(r) for r in rows]
 
     def list_timeline_posts(
         self,
@@ -644,36 +652,13 @@ class Database:
                 f"SELECT COUNT(*) FROM timeline_posts {where}", args_count
             ).fetchone()
             rows = self._conn.execute(
-                "SELECT tweet_id, num, fetched_at, date, author_name, author_nick, "
-                "author_avatar_url, content, media_url, thumb_url, media_type, "
-                "width, height, favorite_count, view_count, hashtags_json "
+                f"SELECT {_TIMELINE_COLUMNS} "
                 f"FROM timeline_posts {where} "
                 "ORDER BY CAST(tweet_id AS INTEGER) DESC, num ASC "
                 "LIMIT ? OFFSET ?",
                 args_page,
             ).fetchall()
-        posts = [
-            TimelinePost(
-                tweet_id=r[0],
-                num=r[1],
-                fetched_at=r[2],
-                date=r[3] or "",
-                author_name=r[4] or "",
-                author_nick=r[5] or "",
-                author_avatar_url=r[6] or "",
-                content=r[7] or "",
-                media_url=r[8] or "",
-                thumb_url=r[9] or "",
-                media_type=r[10] or "photo",
-                width=r[11],
-                height=r[12],
-                favorite_count=r[13] or 0,
-                view_count=r[14] or 0,
-                hashtags=tuple(json.loads(r[15] or "[]")),
-            )
-            for r in rows
-        ]
-        return int(total), posts
+        return int(total), [_timeline_post_from_row(r) for r in rows]
 
     # --- Posts (likes index) ------------------------------------------------
 

@@ -150,7 +150,16 @@ def scan_library(root: Path = DEFAULT_LIBRARY) -> Index:
 
     # Sort newest-first (date string is sortable).
     index.posts.sort(key=lambda p: p.date, reverse=True)
+    _summarize(index)
+    return index
 
+
+def _summarize(index: Index) -> None:
+    """Fill ``index.authors`` / ``index.tags`` from ``index.posts`` (most posts first).
+
+    Each author's nick is the first non-empty one in post order, so callers
+    pass posts newest-first.
+    """
     author_counts: dict[str, int] = {}
     author_nicks: dict[str, str] = {}
     tag_counts: dict[str, int] = {}
@@ -170,7 +179,6 @@ def scan_library(root: Path = DEFAULT_LIBRARY) -> Index:
         for name, count in sorted(author_counts.items(), key=lambda kv: -kv[1])
     }
     index.tags = dict(sorted(tag_counts.items(), key=lambda kv: -kv[1]))
-    return index
 
 
 _SIDECAR_KEY_RE = re.compile(r"^(\d+)_(\d+)\.[^.]+\.json$")
@@ -273,23 +281,5 @@ def build_index_from_db(db: Database, library_root: Path) -> Index:
         index.posts.append(post)
 
     # posts already sorted by date DESC from SQL
-    author_counts: dict[str, int] = {}
-    author_nicks: dict[str, str] = {}
-    tag_counts: dict[str, int] = {}
-    for p in index.posts:
-        author_counts[p.author_name] = author_counts.get(p.author_name, 0) + 1
-        if p.author_nick and p.author_name not in author_nicks:
-            author_nicks[p.author_name] = p.author_nick
-        for t in p.hashtags:
-            tag_counts[t] = tag_counts.get(t, 0) + 1
-
-    index.authors = {
-        name: AuthorSummary(
-            name=name,
-            nick=author_nicks.get(name, ""),
-            post_count=count,
-        )
-        for name, count in sorted(author_counts.items(), key=lambda kv: -kv[1])
-    }
-    index.tags = dict(sorted(tag_counts.items(), key=lambda kv: -kv[1]))
+    _summarize(index)
     return index

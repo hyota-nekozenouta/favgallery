@@ -11,11 +11,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from favgallery.context import AppContext, get_context
+from favgallery.db import SETTING_MY_USERNAME
 from favgallery.timeline import fetch_my_liked_tweet_ids
 
 router = APIRouter()
-
-_MY_USERNAME_KEY = "my_username"
 
 
 class _MeBody(BaseModel):
@@ -36,12 +35,12 @@ def api_me_get(ctx: AppContext = Depends(get_context)) -> JSONResponse:
 def api_me_set(body: _MeBody, ctx: AppContext = Depends(get_context)) -> JSONResponse:
     name = body.username.strip().lstrip("@")
     if not name:
-        ctx.db.set_setting(_MY_USERNAME_KEY, "")
+        ctx.db.set_setting(SETTING_MY_USERNAME, "")
         return JSONResponse({"username": ""})
     # Permissive validator: X handles are 1-15 chars of [A-Za-z0-9_].
     if not re.fullmatch(r"[A-Za-z0-9_]{1,15}", name):
         raise HTTPException(status_code=400, detail="invalid X username")
-    ctx.db.set_setting(_MY_USERNAME_KEY, name)
+    ctx.db.set_setting(SETTING_MY_USERNAME, name)
     return JSONResponse({"username": name})
 
 

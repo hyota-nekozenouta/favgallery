@@ -10,6 +10,7 @@ from pathlib import Path
 from time import time
 from typing import TYPE_CHECKING, Any
 
+from favgallery.db import SETTING_MY_USERNAME
 from favgallery.gdl_errors import (
     AUTH_FAILURE_MESSAGE,
     capture_gdl_logs,
@@ -22,7 +23,6 @@ if TYPE_CHECKING:
     from favgallery.r2 import R2Client
 
 LOG_RING_SIZE = 200
-_MY_USERNAME_KEY = "my_username"
 
 
 @dataclass
@@ -236,7 +236,7 @@ class SyncRunner:
             upload_thread.start()
 
         try:
-            username = (self._db.get_setting(_MY_USERNAME_KEY) or "").strip()
+            username = (self._db.get_setting(SETTING_MY_USERNAME) or "").strip()
             if not username:
                 raise RuntimeError("X username not set — configure it via POST /api/me")
             if self._stop_event.is_set():

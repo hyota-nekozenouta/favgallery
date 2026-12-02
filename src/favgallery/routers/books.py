@@ -9,7 +9,6 @@ before reaching api_book_tags.
 from __future__ import annotations
 
 import io
-import re
 import shutil
 import time
 from pathlib import Path
@@ -19,6 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from favgallery.book_dedup import find_duplicate_book, fingerprint_for_ordered_files
+from favgallery.book_importer import natural_key
 from favgallery.context import AppContext, get_context
 
 router = APIRouter()
@@ -34,10 +34,6 @@ class _BookTagsBody(BaseModel):
 
 class _BookImportBody(BaseModel):
     url: str
-
-
-def _natural_key(name: str) -> list:
-    return [int(c) if c.isdigit() else c.lower() for c in re.split(r"(\d+)", name)]
 
 
 @router.get("/api/books")
@@ -102,7 +98,7 @@ async def api_create_book(
     if not files:
         raise HTTPException(status_code=400, detail="no files provided")
 
-    sorted_files = sorted(files, key=lambda f: _natural_key(f.filename or ""))
+    sorted_files = sorted(files, key=lambda f: natural_key(f.filename or ""))
 
     # Create book record first to get ID.
     book = ctx.db.create_book(title=title, cover_path=None, page_count=len(sorted_files))
