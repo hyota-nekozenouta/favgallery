@@ -592,6 +592,16 @@ body.scroll-locked { overflow: hidden; }
   #authorHeader { padding-top: calc(108px + env(safe-area-inset-top, 0px)); }
   #authorHeader .tab-btn { min-height: 44px; }
   #authorHeaderHandle { font-size: 14px; color: var(--m-ink2); }
+  /* 作者で絞った帯: 名前とタブを 2 段に分けてタブの字を縦に折らない。色は濃い青と灰 */
+  #authorHeader { flex-wrap: wrap; padding-left: 16px; padding-right: 16px; row-gap: 8px; }
+  #authorHeader > .flex-1 { display: none; }
+  #authorMediaTabs { width: 100%; }
+  #authorMediaTabs .author-mt-btn {
+    flex: 1 1 0; justify-content: center; white-space: nowrap; font-size: 14px; padding: 0 8px;
+  }
+  #authorMediaTabs .author-mt-btn:not(.active), #authorMediaTabs .author-mt-btn .text-zinc-500 { color: var(--m-ink2); }
+  #authorHeader .tab-btn.active { background: var(--m-strong); box-shadow: none; }
+  #authorMediaTabs .author-mt-btn.active .text-zinc-500 { color: #fff; }
   .empty-state { padding-top: 120px; }
   .empty-state .title { color: var(--m-ink2); font-size: 15px; }
   .empty-state .hint { color: var(--m-ink2); font-size: 13px; }
@@ -617,6 +627,12 @@ body.scroll-locked { overflow: hidden; }
   .tile:not([data-book-id]) .fav-btn.is-fav .icon { width: 18px; height: 18px; }
   .tile .like-btn, .tile[data-book-id] .fav-btn { width: 44px; height: 44px; top: 6px; right: 6px; }
 
+  /* リール: 右上のボタンを帯 (さがす) の下へ、作者の行を下のタブの上へ出す */
+  .reel-item .like-btn, .reel-item .fav-btn { width: 44px; height: 44px; top: calc(84px + env(safe-area-inset-top, 0px)); }
+  .reel-item .like-btn ~ .fav-btn { top: calc(136px + env(safe-area-inset-top, 0px)); }
+  .reel-item .reel-info { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
+  .reel-item .reel-info .text-\[11px\] { font-size: 13px; }
+
   /* ---- 下に浮いた丸いタブ: 選んだ所だけ文字、ほかはアイコン (aria-label 付き) ---- */
   #mDock {
     display: flex; position: fixed; left: 50%; transform: translateX(-50%);
@@ -640,6 +656,9 @@ body.scroll-locked { overflow: hidden; }
   #searchBox { min-height: 44px; font-size: 16px; }
   .mt-btn { min-height: 44px; font-size: 14px; }
   #favFilterBtn, #bookFavFilter, #sidebarAddBookBtn { min-height: 44px; font-size: 15px; }
+  #sidebarAddBookBtn { background: var(--m-strong); }
+  #sidebarAddBookBtn:hover { background: #105fa6; }
+  .book-tag-btn { min-height: 44px; }
   .author-btn { min-height: 44px; font-size: 15px; }
   #authorSingleToggle, #tagToggle { min-height: 44px; }
   .tag-btn { min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; }
