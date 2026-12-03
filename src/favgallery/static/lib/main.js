@@ -155,9 +155,15 @@ io.observe(sentinel);
 
 // --- Init ----------------------------------------------------------
 (async () => {
-  await Promise.all([loadLibrary(), refreshFavoriteCount(), loadLastSeen(), loadMe(), loadFavoriteAuthors()]);
+  // 一覧 (fetchPosts) も他の初期取得と同時に始める。起動時は必ず「いいね」タブで、
+  // その一覧は作者/タグ/既読位置/マイいいね/お気に入り作者のどれも使わないため、
+  // 以前のように 5 本を待ってから取ると 1 往復ぶん最初のタイルが遅れていた。
+  // setupSeenObserver は timeline タブ用 (いいねタブでは監視を外すだけ) なので先に呼ぶ。
   setupSeenObserver();
-  await fetchPosts();
+  await Promise.all([
+    loadLibrary(), refreshFavoriteCount(), loadLastSeen(), loadMe(), loadFavoriteAuthors(),
+    fetchPosts(),
+  ]);
   // Auto-sync on page load — runs in background, does not block UI.
   // ?auto=1: サーバー側 10 分クールダウン対象 (Phase 2B)。429 = クールダウン中
   // は正常系なので無言スキップ (409 = 実行中も同様)。
