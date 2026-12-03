@@ -40,6 +40,10 @@
     <symbol id="ic-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
     <symbol id="ic-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
     <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="ic-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
   </defs></svg>
   <div id="sidebar-overlay"></div>
   <div class="flex h-screen">
@@ -62,6 +66,14 @@
             <button data-mt="" class="mt-btn chip rounded px-2 py-1 active">All</button>
             <button data-mt="photo" class="mt-btn chip rounded px-2 py-1">Photo</button>
             <button data-mt="video" class="mt-btn chip rounded px-2 py-1">Video</button>
+          </div>
+          <!-- スマホの「さがす」だけに出す並び替え (#sortSelect の写し。main.js が同期する) -->
+          <div class="m-only m-row m-row-tight">
+            <label for="mSortSelectSearch" class="m-row-label">並び替え</label>
+            <select id="mSortSelectSearch" class="m-select" data-mirror="sortSelect">
+              <option value="new">新しい順</option>
+              <option value="old">古い順</option>
+            </select>
           </div>
         </div>
 
@@ -120,11 +132,13 @@
 
     <!-- Main -->
     <main class="flex-1 flex flex-col overflow-hidden">
-      <div class="px-6 py-3 border-b border-zinc-800 flex items-center gap-3">
+      <div id="mainHeader" data-layer class="px-6 py-3 border-b border-zinc-800 flex items-center gap-3">
         <button id="hamburger-btn"
           class="items-center justify-center w-8 h-8 text-zinc-400 hover:text-white hover:bg-zinc-700 rounded transition-colors text-xl leading-none"
           title="メニュー" aria-label="メニュー"><svg class="icon" aria-hidden="true"><use href="#ic-menu"/></svg></button>
-        <div class="flex items-center gap-1 bg-zinc-900 rounded-md p-1">
+        <!-- スマホだけ: 写真に溶けるうすい帯の「タブ名 件数」 -->
+        <div id="mTitle" class="m-only m-title" aria-live="polite"><span id="mTitleName">いいね</span><span id="mTitleCount" class="m-title-count font-display"></span></div>
+        <div id="tabBar" class="flex items-center gap-1 bg-zinc-900 rounded-md p-1">
           <button id="tabLikes" class="tab-btn active"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#ic-heart"/></svg></span><span class="tab-label">いいね</span></button>
           <button id="tabTimeline" class="tab-btn"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#ic-eye"/></svg></span><span class="tab-label">フォロー中</span></button>
           <button id="tabBookshelf" class="tab-btn"><span class="tab-icon"><svg class="icon" aria-hidden="true"><use href="#ic-book"/></svg></span><span class="tab-label">本棚</span></button>
@@ -145,6 +159,7 @@
         <button id="markSeenBtn" class="hidden items-center gap-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs rounded-md px-3 py-1.5" title="現在いちばん上のツイートまで「ここまで見た」マークを移動"><svg class="icon" aria-hidden="true"><use href="#ic-check"/></svg> ここまで既読</button>
 <button id="timelineRefreshBtn" class="hidden items-center gap-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded-md px-3 py-1.5"><svg id="timelineRefreshIcon" class="icon" aria-hidden="true"><use href="#ic-download"/></svg> <span id="timelineRefreshLabel">取得</span></button>
         <div class="text-sm text-zinc-500 font-display" id="resultCount"></div>
+        <button id="mSearchBtn" type="button" class="m-only m-round m-glass" aria-label="さがす"><svg class="icon" aria-hidden="true"><use href="#ic-search"/></svg></button>
       </div>
       <div id="authorHeader" class="hidden px-6 py-2 border-b border-zinc-800 flex items-center gap-3 bg-zinc-950/60">
         <div class="flex items-baseline gap-2">
@@ -161,12 +176,79 @@
     </main>
   </div>
 
+  <!-- スマホ (767px 以下) だけ: 下に浮いた丸いタブ。選んだ所だけ文字を出す (main.js が切り替える) -->
+  <nav id="mDock" class="m-dock m-glass" data-layer aria-label="タブ">
+    <button type="button" class="m-dock-btn on" data-dock="likes" aria-label="いいね" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#ic-heart"/></svg><span class="m-dock-label">いいね</span></button>
+    <button type="button" class="m-dock-btn" data-dock="timeline" aria-label="フォロー中"><svg class="icon" aria-hidden="true"><use href="#ic-eye"/></svg><span class="m-dock-label">フォロー中</span></button>
+    <button type="button" class="m-dock-btn" data-dock="bookshelf" aria-label="本棚"><svg class="icon" aria-hidden="true"><use href="#ic-book"/></svg><span class="m-dock-label">本棚</span></button>
+    <button type="button" class="m-dock-btn" data-dock="search" aria-label="さがす"><svg class="icon" aria-hidden="true"><use href="#ic-search"/></svg><span class="m-dock-label">さがす</span></button>
+    <button type="button" class="m-dock-btn" data-dock="settings" id="mDockSettings" aria-label="設定"><svg class="icon" aria-hidden="true"><use href="#ic-settings"/></svg><span class="m-dock-label">設定</span></button>
+  </nav>
+
+  <!-- スマホだけ: 設定 (ぼかした写真の上に入口を 4 つ)。説明の行は main.js が本物の状態から書く -->
+  <section id="mSettings" class="m-sheet" data-layer role="dialog" aria-modal="true" aria-labelledby="mSettingsTitle">
+    <div class="m-sheet-h">
+      <h2 id="mSettingsTitle">設定</h2>
+      <button type="button" id="mSettingsClose" class="m-round m-glass" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="m-card m-glass">
+      <button type="button" class="m-item" data-mpanel="cookies"><span class="m-ico m-ico-red"><svg class="icon" aria-hidden="true"><use href="#ic-key"/></svg></span><span class="m-tx"><b>X との接続</b><span id="mDescCookies"></span></span><svg class="icon m-chev" aria-hidden="true"><use href="#ic-chevron-right"/></svg></button>
+      <button type="button" class="m-item" data-mpanel="sync"><span class="m-ico m-ico-blue"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg></span><span class="m-tx"><b>同期</b><span id="mDescSync"></span></span><svg class="icon m-chev" aria-hidden="true"><use href="#ic-chevron-right"/></svg></button>
+      <button type="button" class="m-item" data-mpanel="view"><span class="m-ico m-ico-gray"><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg></span><span class="m-tx"><b>表示</b><span id="mDescView"></span></span><svg class="icon m-chev" aria-hidden="true"><use href="#ic-chevron-right"/></svg></button>
+      <button type="button" class="m-item" data-mpanel="me"><span class="m-ico m-ico-rose"><svg class="icon" aria-hidden="true"><use href="#ic-heart"/></svg></span><span class="m-tx"><b>自分のいいね</b><span id="mDescMe"></span></span><svg class="icon m-chev" aria-hidden="true"><use href="#ic-chevron-right"/></svg></button>
+    </div>
+    <button type="button" id="mSyncNowBtn" class="m-big"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg>今すぐ同期</button>
+    <div class="m-ver">FavGallery v__APP_VERSION__</div>
+  </section>
+
+  <!-- スマホだけ: 設定の 2 段目「表示」(並び替え・表示サイズ・レイアウト切替。PC の部品の写し) -->
+  <section id="mViewPanel" class="m-panel" data-layer role="dialog" aria-modal="true" aria-labelledby="mViewTitle">
+    <div class="m-panel-h">
+      <button type="button" class="m-round m-glass m-panel-back" aria-label="戻る"><svg class="icon" aria-hidden="true"><use href="#ic-chevron-left"/></svg></button>
+      <h2 id="mViewTitle">表示</h2>
+    </div>
+    <div class="m-card m-glass m-card-pad">
+      <div class="m-row">
+        <label for="mSortSelect" class="m-row-label">並び替え</label>
+        <select id="mSortSelect" class="m-select" data-mirror="sortSelect">
+          <option value="new">新しい順</option>
+          <option value="old">古い順</option>
+        </select>
+      </div>
+      <div class="m-row">
+        <label for="mDensitySelect" class="m-row-label">表示サイズ</label>
+        <select id="mDensitySelect" class="m-select" data-mirror="densitySelect">
+          <option value="md">サイズ 中</option>
+          <option value="lg">サイズ 大</option>
+          <option value="sm">サイズ 小</option>
+        </select>
+      </div>
+      <div class="m-row">
+        <span class="m-row-label">レイアウト切替</span>
+        <button type="button" id="mLayoutBtn" class="m-round m-glass" aria-label="レイアウト切替"><svg class="icon" aria-hidden="true"><use href="#ic-grid"/></svg></button>
+      </div>
+      <p id="mViewNote" class="m-note">並び替えと表示サイズは「いいね」タブで使えます</p>
+    </div>
+  </section>
+
+  <!-- スマホだけ: 設定の 2 段目「同期」(今すぐ同期 = #manualSyncBtn と同じ処理) -->
+  <section id="mSyncPanel" class="m-panel" data-layer role="dialog" aria-modal="true" aria-labelledby="mSyncTitle">
+    <div class="m-panel-h">
+      <button type="button" class="m-round m-glass m-panel-back" aria-label="戻る"><svg class="icon" aria-hidden="true"><use href="#ic-chevron-left"/></svg></button>
+      <h2 id="mSyncTitle">同期</h2>
+    </div>
+    <div class="m-card m-glass m-card-pad">
+      <p id="mSyncStatus" class="m-note"></p>
+      <button type="button" id="mSyncPanelBtn" class="m-big"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg>今すぐ同期</button>
+    </div>
+  </section>
+
   <!-- Lightbox -->
   <div id="lightbox" class="modal fixed inset-0 bg-black/85 hidden items-center justify-center z-50">
     <div class="absolute top-4 right-6 text-zinc-400 hover:text-white cursor-pointer select-none" id="lbClose" role="button" aria-label="閉じる"><svg class="icon" aria-hidden="true" style="width:28px;height:28px"><use href="#ic-x"/></svg></div>
     <div id="lbPrev" class="lb-nav-btn lb-prev hidden" title="前の画像 (←)" role="button" aria-label="前の画像"><svg class="icon" aria-hidden="true" style="width:24px;height:24px"><use href="#ic-chevron-left"/></svg></div>
     <div id="lbNext" class="lb-nav-btn lb-next hidden" title="次の画像 (→)" role="button" aria-label="次の画像"><svg class="icon" aria-hidden="true" style="width:24px;height:24px"><use href="#ic-chevron-right"/></svg></div>
-    <div class="max-w-[92vw] max-h-[92vh] w-full flex flex-col items-center gap-3">
+    <div id="lbBody" class="max-w-[92vw] max-h-[92vh] w-full flex flex-col items-center gap-3">
       <div id="lbMedia" class="max-h-[80vh] flex items-center justify-center"></div>
       <div class="bg-zinc-900/80 rounded-lg p-4 max-w-3xl w-full text-sm" id="lbMeta"></div>
     </div>
@@ -192,6 +274,12 @@
 
   <!-- Options popover -->
   <div id="optionsPopover" class="popover hidden" style="top:0;left:0">
+    <!-- スマホでは設定の 2 段目 (data-mpanel="me" / "cookies") として全画面で出す。見出しはスマホだけ -->
+    <div class="m-panel-h">
+      <button type="button" id="optBackBtn" class="m-round m-glass m-panel-back" aria-label="戻る"><svg class="icon" aria-hidden="true"><use href="#ic-chevron-left"/></svg></button>
+      <h2 id="optPanelTitle">設定</h2>
+    </div>
+    <div id="optMe">
     <div class="px-1 pb-2 text-xs text-zinc-500 uppercase tracking-wider border-b border-zinc-800 mb-2">マイいいね設定</div>
     <div class="space-y-2">
       <div class="flex items-center gap-1">
@@ -203,12 +291,15 @@
       <button id="meSyncBtn" class="w-full inline-flex items-center justify-center gap-1 bg-rose-700 hover:bg-rose-600 text-white rounded px-2 py-1 text-xs"><svg class="icon" aria-hidden="true"><use href="#ic-heart"/></svg> マイいいね同期</button>
       <div id="meStatus" class="text-zinc-500 text-xs"></div>
     </div>
+    </div>
+    <div id="optCookies">
     <div class="px-1 pt-2 pb-1 mt-2 text-xs text-zinc-500 uppercase tracking-wider border-t border-zinc-800">X cookies</div>
     <div class="space-y-1">
       <div id="cookieStatus" class="text-zinc-500 text-xs">確認中…</div>
       <button id="cookieSetBtn" class="w-full inline-flex items-center justify-center gap-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded px-2 py-1 text-xs"><svg class="icon" aria-hidden="true"><use href="#ic-key"/></svg> cookies を設定 / 更新</button>
     </div>
-    <div class="px-1 pt-2 mt-2 text-[10px] text-zinc-600 border-t border-zinc-800">FavGallery v__APP_VERSION__</div>
+    </div>
+    <div class="opt-ver px-1 pt-2 mt-2 text-[10px] text-zinc-600 border-t border-zinc-800">FavGallery v__APP_VERSION__</div>
   </div>
 
 <script>

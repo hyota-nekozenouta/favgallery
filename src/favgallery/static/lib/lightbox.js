@@ -6,6 +6,47 @@ import { markActiveAuthor, renderTags, renderFilterChips } from 'library';
 import { fetchPosts, deletePost, markLikedEverywhere, toggleFavoritePost } from 'posts';
 import { icon } from 'icons';
 
+// スマホ (767px 以下) は案 C の全画面の 1 枚表示。#lbMeta の中身だけを別の形で描く
+// (id と data 属性は PC と同じなので、下の bind はそのまま両方に効く)。
+const MOBILE_MQ = window.matchMedia('(max-width: 767px)');
+
+function mobileMetaHtml(p, { items, pos, showLikeBtn, fromUnliked }) {
+  const dots = items.length > 1
+    ? `<div class="mlb-dots" role="img" aria-label="${pos + 1} / ${items.length}">${
+      items.map((_, k) => `<i class="${k === pos ? 'on' : ''}"></i>`).join('')}</div>`
+    : '';
+  const nick = escapeHtml(p.author_nick || p.author_name);
+  const fav = p.favorite_count
+    ? `<span class="mlb-sep">・</span>${icon('heart')} ${p.favorite_count.toLocaleString()}` : '';
+  const extra = [
+    p.view_count ? `${icon('eye')} ${p.view_count.toLocaleString()}` : '',
+    p.width ? `${p.width}×${p.height}` : '',
+  ].filter(Boolean).join('<span class="mlb-sep">・</span>');
+  const tags = p.hashtags.map(t =>
+    `<button type="button" class="chip mlb-tag" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
+  const action = showLikeBtn
+    ? `<button id="lbLikeBtn" type="button" class="mlb-menu-btn">${icon('heart')} いいね & 保存</button>`
+    : `<button id="lbDelBtn" type="button" class="mlb-menu-btn mlb-danger">${icon('trash')} 削除</button>`;
+  const favBtn = fromUnliked
+    ? ''
+    : `<button id="lbFavBtn" type="button" class="mlb-btn mlb-star${p.is_favorite ? ' is-fav' : ''}" title="お気に入り"><span class="mlb-c m-glass">${icon('star')}</span><span>お気に入り</span></button>`;
+  return `${dots}
+    <div class="mlb-who"><b>${nick}</b><span>@${escapeHtml(p.author_name)}</span></div>
+    ${p.content ? `<div class="mlb-cap">${escapeHtml(p.content)}</div>` : ''}
+    <div class="mlb-small">${escapeHtml(p.date)}${fav}</div>
+    <div id="lbMoreMenu" class="mlb-more m-glass" hidden>
+      ${tags ? `<div class="mlb-tags">${tags}</div>` : ''}
+      ${extra ? `<div class="mlb-small">${extra}</div>` : ''}
+      ${action}
+    </div>
+    <div class="mlb-rail">
+      ${favBtn}
+      <button type="button" class="mlb-btn" data-author="${escapeHtml(p.author_name)}"><span class="mlb-c m-glass">${icon('user')}</span><span>この作者</span></button>
+      <a class="mlb-btn" href="${escapeHtml(p.tweet_url)}" target="_blank" rel="noopener"><span class="mlb-c m-glass">${icon('external')}</span><span>元ツイート</span></a>
+      <button type="button" id="lbMoreBtn" class="mlb-btn" aria-expanded="false" aria-controls="lbMoreMenu"><span class="mlb-c m-glass">${icon('more')}</span><span>その他</span></button>
+    </div>`;
+}
+
 // state.lb.items holds every post sharing the same tweet_id (sorted by num).
 // state.lb.pos is the index within items currently shown.
 // state.lb.gridIdx is the original index in state.posts (kept for delete/tile sync).
@@ -66,7 +107,9 @@ export function renderLightbox() {
   const lbAddBtn = fromUnliked
     ? ''
     : `<button id="lbFavBtn" class="lb-fav-btn${p.is_favorite ? ' is-fav' : ''}" title="お気に入り">${icon('star')} <span>お気に入り</span></button>`;
-  $('#lbMeta').innerHTML = `
+  if (MOBILE_MQ.matches) {
+    $('#lbMeta').innerHTML = mobileMetaHtml(p, { items, pos, showLikeBtn, fromUnliked });
+  } else $('#lbMeta').innerHTML = `
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-3">
         ${lbActionBtn}
@@ -99,6 +142,13 @@ export function renderLightbox() {
     state.offset = 0; state.posts = [];
     markActiveAuthor(); renderFilterChips(); fetchPosts();
   }));
+  const lbMore = $('#lbMoreBtn');
+  if (lbMore) lbMore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const menu = $('#lbMoreMenu');
+    menu.hidden = !menu.hidden;
+    lbMore.setAttribute('aria-expanded', String(!menu.hidden));
+  });
   const lbFav = $('#lbFavBtn');
   if (lbFav) lbFav.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -166,6 +216,24 @@ $('#lbClose').addEventListener('click', closeLightbox);
 $('#lbPrev').addEventListener('click', (e) => { e.stopPropagation(); lbGo(-1); });
 $('#lbNext').addEventListener('click', (e) => { e.stopPropagation(); lbGo(+1); });
 $('#lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
+// 左右のスワイプで前後 (スマホは ‹ › を出さないため)。縦の動き・動画の操作・「その他」の中は除く。
+let _lbTouch = null;
+$('#lightbox').addEventListener('touchstart', (e) => {
+  const t = e.touches.length === 1 ? e.touches[0] : null;
+  _lbTouch = t && !e.target.closest('video, #lbMoreMenu') ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+$('#lightbox').addEventListener('touchend', (e) => {
+  if (!_lbTouch) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - _lbTouch.x, dy = t.clientY - _lbTouch.y;
+  _lbTouch = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  lbGo(dx < 0 ? +1 : -1);
+}, { passive: true });
+// 画面の幅が PC ⇄ スマホをまたいだら、開いている 1 枚表示を描き直す
+MOBILE_MQ.addEventListener('change', () => {
+  if (!$('#lightbox').classList.contains('hidden')) renderLightbox();
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeLightbox(); return; }
   if ($('#lightbox').classList.contains('hidden')) return;

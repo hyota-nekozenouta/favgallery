@@ -535,3 +535,245 @@ body.scroll-locked { overflow: hidden; }
     display: inline-flex; align-items: center; justify-content: center; font-size: 18px;
   }
 }
+
+/* ============================================================
+   スマホ (767px 以下) の案 C「写真が主役」 (2026-12-03)
+   写真を端から端まで 3px の隙間で敷き、上は写真に溶けるうすい帯、下に浮いた丸いタブ。
+   1 枚表示は全画面の黒 + 下にガラスの丸ボタン 1 列。設定はぼかした写真の上に入口 4 つ。
+   PC (768px 以上) は今のまま: 下の部品はスマホでしか出さない。
+   Tailwind を手元で作り直せないため素の CSS (新しいユーティリティ名に頼らない)。
+   ============================================================ */
+.m-only, #mDock, #mSettings, .m-panel, .m-panel-h { display: none; }
+
+@media (max-width: 767px) {
+  :root {
+    --m-ink2: #a3a8ad;            /* 灰色の補助文字 (黒の上で 8:1 前後) */
+    --m-strong: #1371c3;          /* 白い文字を載せる青い面 (約 5:1) */
+    --m-glass: rgba(22,24,28,.72);
+    --m-line: rgba(255,255,255,.10);
+  }
+  .m-glass {
+    background: var(--m-glass);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid var(--m-line);
+  }
+  .m-round {
+    width: 44px; height: 44px; border-radius: 50%; flex: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; color: var(--ink);
+  }
+  .m-round .icon { width: 22px; height: 22px; }
+
+  /* ---- 一覧: 上のうすい帯 (「いいね 51」と丸い「さがす」) ---- */
+  #mainHeader {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    flex-wrap: wrap; gap: 8px; border: 0;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 24px 18px;
+    background: linear-gradient(rgba(0,0,0,.78), rgba(0,0,0,0));
+    pointer-events: none;
+  }
+  #mainHeader > * { pointer-events: auto; }
+  #hamburger-btn, #tabBar, #layoutToggle, #resultCount { display: none !important; }
+  #mTitle {
+    display: block; font-size: 15px; font-weight: 700; line-height: 44px; color: var(--ink);
+    white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+  .m-title-count { color: var(--m-ink2); font-weight: 400; margin-left: 6px; }
+  #mSearchBtn { display: inline-flex; }
+  #filterChips { order: 10; flex-basis: 100%; gap: 8px; }
+  #filterChips:empty { display: none; }
+  #filterChips .chip { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .chip.active { background: var(--m-strong); border-color: var(--m-strong); }
+  .chip.active:hover { background: #105fa6; }
+  #markSeenBtn:not(.hidden), #timelineRefreshBtn:not(.hidden) {
+    display: inline-flex; align-items: center; min-height: 44px; border-radius: 22px;
+    padding: 0 14px; font-size: 14px;
+  }
+  #timelineRefreshBtn { background: var(--m-strong); }
+  #authorHeader { padding-top: calc(108px + env(safe-area-inset-top, 0px)); }
+  #authorHeader .tab-btn { min-height: 44px; }
+  #authorHeaderHandle { font-size: 14px; color: var(--m-ink2); }
+  .empty-state { padding-top: 120px; }
+  .empty-state .title { color: var(--m-ink2); font-size: 15px; }
+  .empty-state .hint { color: var(--m-ink2); font-size: 13px; }
+
+  /* ---- 一覧: 写真を端から端まで 3px の隙間で 2 列 ---- */
+  #grid { padding: 0 0 calc(104px + env(safe-area-inset-bottom, 0px)); }
+  .masonry { column-gap: 3px; }
+  .masonry.masonry-js, .masonry.masonry-js .mcol { gap: 3px; }
+  .tile, .tile-skeleton { margin-bottom: 3px; border-radius: 0; }
+  .masonry-js .tile { margin-bottom: 0; }
+  .tile img, .tile video { border-radius: 0; box-shadow: none; }
+  .tile:hover img, .tile:hover video { transform: none; box-shadow: none; filter: none; }
+  /* タイルの★は登録済みの印だけ (左下・黄・押せない)。本棚のタイルの★は今のまま押せる */
+  .tile:not([data-book-id]) .fav-btn { display: none; }
+  .tile:not([data-book-id]) .fav-btn.is-fav {
+    display: flex; top: auto; right: auto; left: 8px; bottom: 8px; width: 18px; height: 18px;
+    background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+    opacity: 1; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+  }
+  .tile:not([data-book-id]) .fav-btn.is-fav .icon { width: 18px; height: 18px; }
+  .tile .like-btn, .tile[data-book-id] .fav-btn { width: 44px; height: 44px; top: 6px; right: 6px; }
+
+  /* ---- 下に浮いた丸いタブ: 選んだ所だけ文字、ほかはアイコン (aria-label 付き) ---- */
+  #mDock {
+    display: flex; position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 48;
+    width: max-content; max-width: calc(100vw - 16px); height: 60px; padding: 0 8px;
+    border-radius: 30px; align-items: center; gap: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.55);
+  }
+  .m-dock-btn {
+    height: 44px; min-width: 48px; border-radius: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--m-ink2);
+  }
+  .m-dock-btn .icon { width: 22px; height: 22px; }
+  .m-dock-label { display: none; }
+  .m-dock-btn.on { background: var(--m-strong); color: #fff; padding: 0 16px; }
+  .m-dock-btn.on .m-dock-label { display: inline; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+  /* ---- 「さがす」= 今のサイドバー (作者・タグ・All/Photo/Video・並び替え) ---- */
+  #app-sidebar { width: min(320px, 86vw); padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #app-sidebar .text-xs { font-size: 13px; }
+  #app-sidebar .text-zinc-500, #app-sidebar .text-zinc-600 { color: var(--m-ink2); }
+  #searchBox { min-height: 44px; font-size: 16px; }
+  .mt-btn { min-height: 44px; font-size: 14px; }
+  #favFilterBtn, #bookFavFilter, #sidebarAddBookBtn { min-height: 44px; font-size: 15px; }
+  .author-btn { min-height: 44px; font-size: 15px; }
+  #authorSingleToggle, #tagToggle { min-height: 44px; }
+  .tag-btn { min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; }
+  .m-row.m-only { display: flex; }
+
+  /* ---- 設定: ぼかした写真の上に入口 4 つ ---- */
+  body.m-settings-open #grid { filter: blur(22px) brightness(.45); }
+  body.m-settings-open #mainHeader { visibility: hidden; }
+  #mSettings.m-open, .m-panel.m-open {
+    display: block; position: fixed; inset: 0; z-index: 44; overflow-y: auto;
+    padding: calc(40px + env(safe-area-inset-top, 0px)) 16px calc(110px + env(safe-area-inset-bottom, 0px));
+  }
+  .m-panel.m-open { z-index: 46; background: rgba(0,0,0,.35); }
+  .m-sheet-h, .m-panel .m-panel-h { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+  .m-sheet-h h2 { flex: 1; font-size: 28px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+  .m-panel-h h2 { flex: 1; font-size: 22px; font-weight: 800; line-height: 1.3; }
+  .m-card { border-radius: 22px; overflow: hidden; margin-top: 14px; }
+  .m-card-pad { padding: 4px 16px 16px; }
+  .m-item {
+    width: 100%; min-height: 68px; display: flex; align-items: center; gap: 14px; padding: 10px 14px;
+    text-align: left; border-top: 1px solid var(--m-line); color: var(--ink); cursor: pointer;
+  }
+  .m-item:first-child { border-top: 0; }
+  .m-ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .m-ico .icon { width: 22px; height: 22px; }
+  .m-ico-red { background: rgba(244,33,46,.22); color: #ff6b74; }
+  .m-ico-blue { background: rgba(29,155,240,.22); color: #59b8f6; }
+  .m-ico-gray { background: rgba(255,255,255,.10); color: var(--ink); }
+  .m-ico-rose { background: rgba(249,24,128,.2); color: #ff6aa9; }
+  .m-tx { flex: 1; min-width: 0; display: block; }
+  .m-tx b { display: block; font-size: 16px; font-weight: 600; line-height: 1.4; }
+  .m-tx span { display: block; font-size: 13px; color: var(--m-ink2); line-height: 1.45; }
+  .m-tx span.hidden { display: none; }
+  .m-chev { width: 20px; height: 20px; color: #8b9096; }
+  .m-big {
+    width: 100%; height: 52px; border-radius: 26px; background: var(--m-strong); color: #fff;
+    font-size: 16px; font-weight: 700; margin-top: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .m-big .icon { width: 20px; height: 20px; }
+  .m-ver { text-align: center; font-size: 13px; color: var(--m-ink2); margin-top: 14px; }
+  .m-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 60px; border-top: 1px solid var(--m-line);
+  }
+  .m-row:first-child { border-top: 0; }
+  .m-row-tight { min-height: 52px; margin-top: 10px; border-top: 0; }
+  .m-row-label { font-size: 16px; color: var(--ink); }
+  .m-select {
+    min-height: 44px; min-width: 150px; font-size: 16px; color: var(--ink);
+    background-color: #16181c; border: 1px solid #3e4144; border-radius: 12px; padding: 0 12px;
+  }
+  .m-select:disabled { opacity: .55; }
+  .m-note { font-size: 15px; color: var(--m-ink2); margin-top: 8px; line-height: 1.5; }
+
+  /* 2 段目「X との接続」「自分のいいね」= ⚙ の吹き出しを全画面のガラスで出す */
+  #optionsPopover[data-mpanel] {
+    position: fixed; top: 0 !important; left: 0 !important; right: 0; bottom: 0;
+    min-width: 0; max-width: none; border: 0; border-radius: 0; box-shadow: none;
+    background: rgba(0,0,0,.35); -webkit-backdrop-filter: none; backdrop-filter: none;
+    z-index: 46; overflow-y: auto;
+    padding: calc(40px + env(safe-area-inset-top, 0px)) 16px calc(110px + env(safe-area-inset-bottom, 0px));
+  }
+  #optionsPopover[data-mpanel] .m-panel-h { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+  #optionsPopover[data-mpanel="me"] #optCookies,
+  #optionsPopover[data-mpanel="cookies"] #optMe,
+  #optionsPopover[data-mpanel] .opt-ver { display: none; }
+  #optionsPopover[data-mpanel] #optMe, #optionsPopover[data-mpanel] #optCookies {
+    background: var(--m-glass); border: 1px solid var(--m-line); border-radius: 22px;
+    padding: 16px; margin-top: 14px;
+  }
+  #optionsPopover[data-mpanel] .uppercase {
+    font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--m-ink2);
+    border: 0; padding: 0 0 10px; margin: 0;
+  }
+  #optionsPopover[data-mpanel] .space-y-1 > * + *,
+  #optionsPopover[data-mpanel] .space-y-2 > * + * { margin-top: 12px; }
+  #optionsPopover[data-mpanel] input,
+  #optionsPopover[data-mpanel] button:not(.m-round) { min-height: 44px; font-size: 15px; border-radius: 12px; }
+  #optionsPopover[data-mpanel] input { font-size: 16px; padding: 0 12px; }
+  #optionsPopover[data-mpanel] button:not(.m-round) { padding: 0 14px; }
+  #optionsPopover[data-mpanel] #meStatus, #optionsPopover[data-mpanel] #cookieStatus,
+  #optionsPopover[data-mpanel] .text-zinc-500, #optionsPopover[data-mpanel] .text-zinc-600 {
+    font-size: 15px; color: var(--m-ink2);
+  }
+
+  /* ---- 1 枚表示: 全画面の黒。文字は下の暗がり、操作はガラスの丸ボタン 1 列 ---- */
+  #lightbox { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #lbBody { position: absolute; inset: 0; max-width: none; max-height: none; display: block; }
+  #lbMedia { position: absolute; inset: 0; max-height: none; display: flex; align-items: center; justify-content: center; }
+  #lbMedia img, #lbMedia video { width: 100%; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+  #lbClose {
+    position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: auto; z-index: 6;
+    width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: var(--ink); background: var(--m-glass); border: 1px solid var(--m-line);
+  }
+  #lbClose .icon { width: 22px !important; height: 22px !important; }
+  #lbPrev, #lbNext { display: none !important; }
+  #lbMeta {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; width: auto; max-width: none;
+    border-radius: 0; font-size: 15px; line-height: 1.55;
+    padding: 48px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.85) 44px, rgba(0,0,0,.94));
+  }
+  .mlb-dots {
+    position: fixed; top: calc(30px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; z-index: 6;
+  }
+  .mlb-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.4); }
+  .mlb-dots i.on { background: #fff; }
+  .mlb-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .mlb-who b { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .mlb-who span { font-size: 14px; color: var(--m-ink2); }
+  .mlb-cap {
+    font-size: 15px; margin-top: 4px; color: var(--ink); overflow-wrap: anywhere;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .mlb-small { font-size: 13px; color: var(--m-ink2); margin-top: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+  .mlb-small .icon { width: 14px; height: 14px; }
+  .mlb-rail { display: flex; justify-content: space-between; margin-top: 16px; }
+  .mlb-btn {
+    width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    font-size: 12px; line-height: 1.3; color: var(--ink); background: none; border: 0; padding: 0;
+    cursor: pointer; text-decoration: none;
+  }
+  .mlb-c { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .mlb-c .icon { width: 22px; height: 22px; }
+  .mlb-star .icon { color: #eab308; }
+  .mlb-star.is-fav .icon { fill: #eab308; }
+  .mlb-more { margin-top: 14px; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .mlb-more[hidden] { display: none; }
+  .mlb-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mlb-tag { min-height: 44px; padding: 0 14px; font-size: 14px; display: inline-flex; align-items: center; cursor: pointer; }
+  .mlb-menu-btn {
+    min-height: 48px; border-radius: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 16px; font-weight: 600; background: rgba(255,255,255,.08); color: var(--ink);
+  }
+  .mlb-danger { background: rgba(244,33,46,.22); color: #ff8a92; }
+}

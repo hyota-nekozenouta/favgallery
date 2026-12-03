@@ -13,6 +13,7 @@ import { loadLibrary, refreshFavoriteCount, loadFavoriteAuthors, renderFilterChi
 import { loadLastSeen, setupSeenObserver } from 'timeline';
 import { pollSync } from 'sync';
 import { loadMe } from 'mylikes';
+import { loadCookieStatus } from 'cookies';
 import { icon } from 'icons';
 // ⚙ のクリック処理は popovers.js がトップレベルで付ける (副作用 import)。
 // c71f2b1 で最後の import が消えて ⚙ が動かなくなっていた (audit B-1)。
@@ -48,6 +49,7 @@ function switchTab(tab) {
   } else {
     fetchPosts();
   }
+  syncMobileChrome();
 }
 $('#tabLikes').addEventListener('click', () => switchTab('likes'));
 $('#tabTimeline').addEventListener('click', () => switchTab('timeline'));
@@ -123,6 +125,7 @@ $$('.mt-btn').forEach(b => b.addEventListener('click', () => {
 // --- モバイルサイドバー制御 ----------------------------------------
 // closeSidebar は戻るボタンハンドラ(closeTopmostLayer)からも呼ぶためモジュール scope に公開。
 let _closeSidebar = () => {};
+let _openSidebar = () => {};
 (function() {
   const sidebar   = document.getElementById('app-sidebar');
   const overlay   = document.getElementById('sidebar-overlay');
@@ -130,6 +133,7 @@ let _closeSidebar = () => {};
   function openSidebar()  { sidebar.classList.add('open');    overlay.classList.add('active'); }
   function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('active'); }
   _closeSidebar = closeSidebar;
+  _openSidebar = openSidebar;
   hamburger.addEventListener('click', () =>
     sidebar.classList.contains('open') ? closeSidebar() : openSidebar()
   );
@@ -139,6 +143,187 @@ let _closeSidebar = () => {};
       closeSidebar();
   });
 })();
+
+// --- スマホ (767px 以下) の案 C「写真が主役」 ----------------------------
+// 下に浮いた丸いタブ (#mDock)・上のうすい帯の「タブ名 件数」(#mTitle)・設定の入口 (#mSettings)
+// と 2 段目 (#mViewPanel / #mSyncPanel / #optionsPopover[data-mpanel])。PC では CSS で出さない。
+// 既存の部品 (#tabLikes 等・#sortSelect・#manualSyncBtn・#optionsPopover) をそのまま使い回す。
+const TAB_NAMES = { likes: 'いいね', timeline: 'フォロー中', bookshelf: '本棚' };
+
+function _mOpen(id) {
+  const el = document.getElementById(id);
+  return !!(el && el.classList.contains('m-open'));
+}
+function _optPanelOpen() {
+  const pop = document.getElementById('optionsPopover');
+  return !!(pop && pop.dataset.mpanel && !pop.classList.contains('hidden'));
+}
+function mobilePanelOpen() { return _mOpen('mViewPanel') || _mOpen('mSyncPanel') || _optPanelOpen(); }
+function mobileSettingsOpen() { return _mOpen('mSettings'); }
+
+// タブの選択・帯のタブ名と件数・設定中の背景ぼかしを、今の状態に合わせる (何度呼んでも同じ)。
+function syncMobileChrome() {
+  const settings = mobileSettingsOpen() || mobilePanelOpen();
+  const sidebar = document.getElementById('app-sidebar');
+  const cur = settings ? 'settings' : (sidebar && sidebar.classList.contains('open') ? 'search' : state.tab);
+  for (const b of $$('#mDock [data-dock]')) {
+    const on = b.dataset.dock === cur;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  const name = $('#mTitleName');
+  if (name) name.textContent = TAB_NAMES[state.tab] || '';
+  syncMobileCount();
+  document.body.classList.toggle('m-settings-open', settings);
+  // 並び替え/表示サイズは「いいね」タブ専用 (switchTab の #sortSelect と同じ決まり)
+  const likes = state.tab === 'likes';
+  for (const sel of $$('select[data-mirror]')) sel.disabled = !likes;
+  const note = $('#mViewNote');
+  if (note) note.classList.toggle('hidden', likes);
+}
+
+// 帯の件数は #resultCount (posts.js が本物の total を書く) の数字を写す。本棚は件数を出さない。
+function syncMobileCount() {
+  const el = $('#mTitleCount');
+  if (!el) return;
+  const m = state.tab === 'bookshelf' ? null : ($('#resultCount').textContent || '').match(/[\d,]+/);
+  el.textContent = m ? m[0] : '';
+}
+new MutationObserver(syncMobileCount)
+  .observe($('#resultCount'), { childList: true, characterData: true, subtree: true });
+
+// 写しの select (data-mirror="sortSelect" など) ⇄ 元の select。変更は元の change 処理に任せる。
+function syncMirrors() {
+  for (const sel of $$('select[data-mirror]')) {
+    const src = document.getElementById(sel.dataset.mirror);
+    if (src) sel.value = src.value;
+  }
+}
+for (const sel of $$('select[data-mirror]')) {
+  sel.addEventListener('change', () => {
+    const src = document.getElementById(sel.dataset.mirror);
+    if (!src) return;
+    src.value = sel.value;
+    src.dispatchEvent(new Event('change'));
+    syncMirrors();
+    renderMobileSettingsDesc();
+  });
+}
+syncMirrors();
+
+// 入口の説明の行。本物の状態だけを使い、取れない値は出さない。
+function _setDesc(id, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('hidden', !text);
+}
+function renderMobileSettingsDesc() {
+  const sortSel = $('#sortSelect'), densitySel = $('#densitySelect');
+  const view = [sortSel, densitySel].map(s => s?.selectedOptions[0]?.textContent.trim()).filter(Boolean);
+  _setDesc('mDescView', view.join('・'));
+  _setDesc('mDescMe', ($('#meStatus').textContent || '').trim() || 'マイいいね設定');
+}
+async function refreshMobileSettings() {
+  renderMobileSettingsDesc();
+  await Promise.all([
+    (async () => {
+      await loadCookieStatus();   // ⚙ の吹き出しと同じ文言 (#cookieStatus) を使う
+      const t = ($('#cookieStatus').textContent || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+      _setDesc('mDescCookies', t);
+    })(),
+    refreshSyncStatus(),
+  ]);
+}
+// 同期の状態 (/api/sync/status)。文言は今の画面の通知と同じ物を使う。
+async function refreshSyncStatus() {
+  let text = '';
+  try {
+    const r = await fetch('/api/sync/status');
+    if (r.ok) {
+      const s = await r.json();
+      if (s.running) text = '同期中…';
+      else if (s.finished_at && (s.auth_error || s.error)) text = '同期エラー';
+      else if (s.finished_at && s.last_added > 0) text = `新着 ${s.last_added} 件を取り込みました`;
+      else if (s.finished_at) text = '同期完了：新着なし';
+    }
+  } catch { /* 取れない時は出さない */ }
+  _setDesc('mDescSync', text);
+  const st = $('#mSyncStatus');
+  if (st) { st.textContent = text; st.classList.toggle('hidden', !text); }
+}
+
+function openMobileSettings() {
+  _closeSidebar();
+  $('#mSettings').classList.add('m-open');
+  syncMobileChrome();
+  refreshMobileSettings();
+}
+function closeMobilePanel() {
+  const pop = $('#optionsPopover');
+  if (pop.dataset.mpanel) { pop.classList.add('hidden'); delete pop.dataset.mpanel; }
+  $('#mViewPanel').classList.remove('m-open');
+  $('#mSyncPanel').classList.remove('m-open');
+  syncMobileChrome();
+  if (mobileSettingsOpen()) refreshMobileSettings();
+}
+function closeMobileSettings() {
+  closeMobilePanel();
+  $('#mSettings').classList.remove('m-open');
+  syncMobileChrome();
+}
+function openMobilePanel(kind) {
+  if (kind === 'cookies' || kind === 'me') {
+    const pop = $('#optionsPopover');
+    pop.dataset.mpanel = kind;
+    $('#optPanelTitle').textContent = kind === 'me' ? '自分のいいね' : 'X との接続';
+    pop.classList.remove('hidden');
+    if (kind === 'cookies') loadCookieStatus();
+  } else if (kind === 'view') {
+    syncMirrors();
+    $('#mViewPanel').classList.add('m-open');
+  } else if (kind === 'sync') {
+    $('#mSyncPanel').classList.add('m-open');
+    refreshSyncStatus();
+  }
+  syncMobileChrome();
+}
+
+$('#mDock').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dock]');
+  if (!b) return;
+  const k = b.dataset.dock;
+  if (k === 'settings') {
+    if (mobileSettingsOpen()) closeMobileSettings(); else openMobileSettings();
+    return;
+  }
+  closeMobileSettings();
+  if (k === 'search') {
+    const open = $('#app-sidebar').classList.contains('open');
+    if (open) _closeSidebar(); else _openSidebar();
+  } else {
+    _closeSidebar();
+    switchTab(k);
+  }
+  syncMobileChrome();
+});
+$('#mSearchBtn').addEventListener('click', () => { closeMobileSettings(); _openSidebar(); });
+$('#mSettingsClose').addEventListener('click', closeMobileSettings);
+$$('#mSettings [data-mpanel]').forEach(b => b.addEventListener('click', () => openMobilePanel(b.dataset.mpanel)));
+$$('.m-panel-back').forEach(b => b.addEventListener('click', closeMobilePanel));
+function _syncNow() {
+  $('#manualSyncBtn').click();     // sync.js の手動同期と同じ処理・同じ通知
+  setTimeout(refreshSyncStatus, 1500);
+}
+$('#mSyncNowBtn').addEventListener('click', _syncNow);
+$('#mSyncPanelBtn').addEventListener('click', _syncNow);
+$('#mLayoutBtn').addEventListener('click', () => {
+  $('#layoutToggle').click();
+  $('#mLayoutBtn').innerHTML = $('#layoutToggle').innerHTML;
+});
+// ⚙ (サイドバーの中) はスマホでは設定の画面を開く (popovers.js が知らせる)
+document.addEventListener('fg:open-settings', openMobileSettings);
+syncMobileChrome();
 
 // --- Infinite scroll ----------------------------------------------
 const sentinel = $('#sentinel');
@@ -188,6 +373,8 @@ document.addEventListener('keydown', (e) => {
   if (upload) { upload.remove(); return; }
   const reader = document.getElementById('readerModal');
   if (reader && !reader.classList.contains('hidden')) { closeReader(); return; }
+  if (mobilePanelOpen()) { closeMobilePanel(); return; }
+  if (mobileSettingsOpen()) { closeMobileSettings(); return; }
   const op = document.getElementById('optionsPopover');
   if (op && !op.classList.contains('hidden')) { op.classList.add('hidden'); }
 });
@@ -200,13 +387,15 @@ function syncScrollLock() {
     || document.getElementById('bookUploadModal')
     || (document.getElementById('readerModal') && !document.getElementById('readerModal').classList.contains('hidden'))
     || (document.getElementById('lightbox') && !document.getElementById('lightbox').classList.contains('hidden'))
-    || (document.getElementById('app-sidebar') && document.getElementById('app-sidebar').classList.contains('open')));
+    || (document.getElementById('app-sidebar') && document.getElementById('app-sidebar').classList.contains('open'))
+    || mobileSettingsOpen() || mobilePanelOpen());
   document.body.classList.toggle('scroll-locked', locked);
 }
 // スクロールロックと「戻るボタンのガード」を、オーバーレイの開閉に合わせて一括再同期。
-const _lockWatch = new MutationObserver(() => { syncScrollLock(); reconcileGuard(); });
+const _lockWatch = new MutationObserver(() => { syncScrollLock(); reconcileGuard(); syncMobileChrome(); });
 _lockWatch.observe(document.body, { childList: true });
-for (const id of ['app-sidebar', 'readerModal', 'lightbox', 'optionsPopover', 'readerStrip']) {
+for (const id of ['app-sidebar', 'readerModal', 'lightbox', 'optionsPopover', 'readerStrip',
+  'mSettings', 'mViewPanel', 'mSyncPanel']) {
   const n = document.getElementById(id);
   if (n) _lockWatch.observe(n, { attributes: true, attributeFilter: ['class'] });
 }
@@ -236,7 +425,8 @@ function _readerStripOpen() {
 function anyOverlayOpen() {
   return _present('appDialog') || _present('bookUploadModal') || _present('cookieModal')
     || _shown('readerModal') || _shown('lightbox')
-    || _shown('optionsPopover') || _sidebarOpen();
+    || _shown('optionsPopover') || _sidebarOpen()
+    || mobileSettingsOpen() || mobilePanelOpen();
 }
 
 // 最前面の1層だけ閉じる。閉じたら true、何も開いていなければ false。優先順=最前面から。
@@ -258,6 +448,8 @@ function closeTopmostLayer() {
   if (_readerStripOpen()) { document.getElementById('readerStrip').classList.add('hidden'); return true; }
   if (_shown('readerModal')) { closeReader(); return true; }
   if (_shown('lightbox')) { closeLightbox(); return true; }
+  if (mobilePanelOpen()) { closeMobilePanel(); return true; }
+  if (mobileSettingsOpen()) { closeMobileSettings(); return true; }
   if (_shown('optionsPopover')) { document.getElementById('optionsPopover').classList.add('hidden'); return true; }
   if (_sidebarOpen()) { _closeSidebar(); return true; }
   return false;

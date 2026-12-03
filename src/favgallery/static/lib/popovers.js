@@ -6,6 +6,11 @@ import { loadCookieStatus } from 'cookies';
 // --- Options popover -----------------------------------------------
 $('#optionsBtn').addEventListener('click', (e) => {
   e.stopPropagation();
+  // スマホ (767px 以下) は案 C の設定の画面を開く (main.js が受ける)。吹き出しは 2 段目に使う。
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    document.dispatchEvent(new CustomEvent('fg:open-settings'));
+    return;
+  }
   const pop = $('#optionsPopover');
   if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
   const rect = e.currentTarget.getBoundingClientRect();
@@ -19,6 +24,8 @@ $('#optionsBtn').addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const pop = $('#optionsPopover');
   if (pop.classList.contains('hidden')) return;
+  // スマホの設定の 2 段目として全画面で出している時は「戻る」で閉じる (外のクリックでは閉じない)
+  if (pop.dataset.mpanel) return;
   if (pop.contains(e.target) || e.target.id === 'optionsBtn') return;
   pop.classList.add('hidden');
 });
