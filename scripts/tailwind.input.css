@@ -818,3 +818,14 @@ body.scroll-locked { overflow: hidden; }
   .tile:not([data-book-id]) .fav-btn .icon { width: 22px; height: 22px; color: #e7e9ea; }
   .tile:not([data-book-id]) .fav-btn.is-fav .icon { width: 22px; height: 22px; color: #eab308; fill: #eab308; }
 }
+
+/* ---- スマホ (767px 以下): 一覧のいちばん上の段の★/♥ を、上に浮いた帯の下に出す (12/3 夜) ----
+   帯 (#mainHeader) は写真の上に浮いているので、そのままだと上の段のタイルの右上のボタンが
+   帯の「さがす」「取得」「ここまで既読」の下に重なって押せない。帯の押せる部品の下端の高さ
+   (main.js が --m-band-h に書く・下のぼかし 24px は含めない) だけ一覧の上に余白を取る。
+   スクロールすれば写真は今までどおり帯の下をくぐる。作者で絞った帯が出ている時は、その帯が
+   もう上の余白を持っているので足さない。リールは全画面のまま。 */
+@media (max-width: 767px) {
+  #grid:not(.reel-mode) { padding-top: var(--m-band-h, calc(56px + env(safe-area-inset-top, 0px))); }
+  #authorHeader:not(.hidden) ~ #grid:not(.reel-mode) { padding-top: 0; }
+}

@@ -193,6 +193,18 @@ function syncMobileCount() {
 new MutationObserver(syncMobileCount)
   .observe($('#resultCount'), { childList: true, characterData: true, subtree: true });
 
+// 上に浮いた帯の押せる部品の下端 (= 帯の高さ − 下のぼかしの余白) を --m-band-h に写す。
+// スマホの CSS が一覧 (#grid) の上にこの分の余白を取り、いちばん上の段のタイルの★/♥ が
+// 帯の下に隠れないようにする。帯は件数・ボタン・絞り込みの札で段数が変わるので測って追う。
+// PC では帯は浮いていないので、この値は使われない。
+function syncBandHeight() {
+  const hdr = $('#mainHeader');
+  const pad = parseFloat(getComputedStyle(hdr).paddingBottom) || 0;
+  const h = Math.max(0, Math.round(hdr.offsetHeight - pad));
+  document.documentElement.style.setProperty('--m-band-h', h + 'px');
+}
+new ResizeObserver(syncBandHeight).observe($('#mainHeader'));
+
 // 写しの select (data-mirror="sortSelect" など) ⇄ 元の select。変更は元の change 処理に任せる。
 function syncMirrors() {
   for (const sel of $$('select[data-mirror]')) {

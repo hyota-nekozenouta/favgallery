@@ -528,8 +528,10 @@ async function likeAndSave(idx, btn) {
   await likeAndSavePost(p, btn);
 }
 
+// 結果 { liked, saved, message } を返す (★の toggleFavoritePost が成否で分かれる)。
+// ♥ の呼び出し元は今までどおり返り値を使わない。
 export async function likeAndSavePost(p, btn) {
-  if (!p) return;
+  if (!p) return { liked: false, saved: false, message: '' };
   btn.classList.add('busy');
   btn.title = 'X いいね + 保存中…';
   try {
@@ -548,10 +550,16 @@ export async function likeAndSavePost(p, btn) {
       btn.title = `✗ ${d.like_message || 'failed'}`;
       btn.style.background = '#7c2d3a';
     }
+    return {
+      liked: !!d.liked,
+      saved: !!d.saved,
+      message: (d.liked ? d.save_message : d.like_message) || '',
+    };
   } catch (e) {
     btn.classList.remove('busy');
     btn.title = '✗ ' + e.message;
     btn.style.background = '#7c2d3a';
+    return { liked: false, saved: false, message: e.message || '' };
   }
 }
 
@@ -597,6 +605,9 @@ function favBtnHtml(p) {
 // お気に入りのトグル（ワンタップ）。タイムラインの投稿はまだ手元に無いので、
 // 先に「X でいいね + 保存」してから登録する（旧リスト追加時と同じ挙動）。
 // 外すときは手元に在るので、いいね + 保存をもう一度は呼ばない。
+// いいね + 保存が失敗したら (いいねできない・保存できない・通信の失敗) お気に入りには
+// 入れず、★を押す前の見た目に戻して短い知らせを出す。♥ は X で本当にいいねできた時だけ
+// いいね済みになる (markLikedEverywhere) ので、いいねできなければ押す前のまま。
 // 1 枚表示の★と、一覧のタイル/リールの★（いいね・フォロー中）の両方がここを通る。
 export async function toggleFavoritePost(p, btn) {
   if (!p || btn?.dataset.busy) return;
@@ -604,7 +615,20 @@ export async function toggleFavoritePost(p, btn) {
   try {
     if (state.tab === 'timeline' && !p.is_favorite) {
       const dummy = { classList: { add: () => {}, remove: () => {} }, title: '', style: {} };
-      await likeAndSavePost(p, dummy);
+      const res = await likeAndSavePost(p, dummy);
+      if (!res.liked || !res.saved) {
+        // 押す前の見た目 (未登録の★) に戻す。登録の API は呼ばない
+        if (btn) {
+          btn.classList.remove('is-fav');
+          if (btn.classList.contains('fav-btn')) btn.setAttribute('aria-pressed', 'false');
+          btn.title = 'お気に入りに追加';
+        }
+        syncFavButtons(p);
+        const why = res.liked ? 'X でいいねしましたが保存できませんでした' : 'X でいいね + 保存できませんでした';
+        showNotice(`${why}。お気に入りには入れていません${res.message ? `（${res.message}）` : ''}`,
+          { kind: 'error' });
+        return;
+      }
     }
     // 望む状態を明示して送る（トグルにしない）。表示が実際とズレていても、
     // 取り違えて既存のお気に入りを消してしまう事故が起きない。
