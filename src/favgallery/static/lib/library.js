@@ -37,7 +37,7 @@ export async function loadLibrary() {
 function authorRowHtml(a) {
   const isActive = state.filter.author === a.name;
   const isFav = state.favoriteAuthors.has(a.name);
-  return `<div class="flex items-center gap-0.5">
+  return `<div class="author-row flex items-center gap-0.5">
     <button class="author-btn flex-1 min-w-0 text-left px-2 py-1.5 rounded text-sm flex items-center justify-between ${isActive ? 'author-active bg-indigo-600/20 text-indigo-300' : 'hover:bg-zinc-800 text-zinc-300'}"
             data-author="${escapeHtml(a.name)}">
       <span class="truncate min-w-0">
@@ -47,8 +47,9 @@ function authorRowHtml(a) {
       </span>
       <span class="text-xs text-zinc-500 ml-2 shrink-0">${a.post_count}</span>
     </button>
-    <button class="fav-btn shrink-0 text-sm px-1 py-1 rounded hover:bg-zinc-800 ${isFav ? 'text-yellow-400' : 'text-zinc-600 hover:text-yellow-400'}"
-            data-author="${escapeHtml(a.name)}" title="${isFav ? 'お気に入り解除' : 'お気に入り登録'}">★</button>
+    <button class="author-fav-btn shrink-0 text-sm px-1 py-1 rounded hover:bg-zinc-800 ${isFav ? 'text-yellow-400' : 'text-zinc-600 hover:text-yellow-400'}"
+            data-author="${escapeHtml(a.name)}" title="${isFav ? 'お気に入り解除' : 'お気に入り登録'}"
+            aria-label="${isFav ? 'お気に入り解除' : 'お気に入り登録'}">★</button>
   </div>`;
 }
 
@@ -67,7 +68,9 @@ function initAuthorEvents() {
 }
 
 function onAuthorListClick(e) {
-  const favBtn = e.target.closest('.fav-btn');
+  // 作者の★はタイルの .fav-btn と別のクラス。共用するとタイル用の absolute 配置を拾い、
+  // サイドバーの右上 (⚙ の上) に見えない★が積み重なっていた (提案 1)。
+  const favBtn = e.target.closest('.author-fav-btn');
   if (favBtn) {
     e.stopPropagation();
     const name = favBtn.dataset.author;

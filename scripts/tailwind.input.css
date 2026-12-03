@@ -514,3 +514,24 @@ body.scroll-locked { overflow: hidden; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- 作者のお気に入り★ (サイドバーの作者の行の右端) ----
+   以前はタイル用の .fav-btn を共用していたため、タイル用の absolute 配置と透明を拾い、
+   見えない★が画面 (スマホはサイドバー) の右上に積み重なっていた。スマホではそれが ⚙ の
+   上に載り、⚙ を押すと作者の★が切り替わっていた (提案 1)。専用のクラスで行の中に戻す。
+   PC は既定の見た目を変えないため、行の右端に重ねて、行に触れた時とフォーカス時だけ見せる。 */
+.author-row { position: relative; }
+.author-fav-btn {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  background: var(--bg); opacity: 0;
+  transition: opacity .15s, color .15s, background .15s;
+}
+.author-row:hover .author-fav-btn,
+.author-fav-btn:focus-visible { opacity: 1; }
+@media (max-width: 767px) {
+  .author-fav-btn {
+    position: static; transform: none; opacity: 1; background: transparent;
+    width: 44px; height: 44px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+}
