@@ -577,7 +577,7 @@ body.scroll-locked { overflow: hidden; }
     display: block; font-size: 15px; font-weight: 700; line-height: 44px; color: var(--ink);
     white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.6);
   }
-  .m-title-count { color: var(--m-ink2); font-weight: 400; margin-left: 6px; }
+  .m-title-count { color: var(--m-ink2); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
   #mSearchBtn { display: inline-flex; }
   #filterChips { order: 10; flex-basis: 100%; gap: 8px; }
   #filterChips:empty { display: none; }
@@ -604,6 +604,9 @@ body.scroll-locked { overflow: hidden; }
   .masonry-js .tile { margin-bottom: 0; }
   .tile img, .tile video { border-radius: 0; box-shadow: none; }
   .tile:hover img, .tile:hover video { transform: none; box-shadow: none; filter: none; }
+  /* タイルの hover の情報 (11〜12px) は指では出しようがなく、タップの後に hover が残って
+     1 枚表示の裏で出るだけなので、スマホでは出さない (作者・♥ は 1 枚表示に出る) */
+  .tile .info { display: none; }
   /* タイルの★は登録済みの印だけ (左下・黄・押せない)。本棚のタイルの★は今のまま押せる */
   .tile:not([data-book-id]) .fav-btn { display: none; }
   .tile:not([data-book-id]) .fav-btn.is-fav {
@@ -650,6 +653,7 @@ body.scroll-locked { overflow: hidden; }
     padding: calc(40px + env(safe-area-inset-top, 0px)) 16px calc(110px + env(safe-area-inset-bottom, 0px));
   }
   .m-panel.m-open { z-index: 46; background: rgba(0,0,0,.35); }
+  body.m-panel-open #mSettings.m-open { visibility: hidden; }   /* 2 段目の下に入口が透けないように */
   .m-sheet-h, .m-panel .m-panel-h { display: flex; align-items: center; gap: 12px; min-height: 56px; }
   .m-sheet-h h2 { flex: 1; font-size: 28px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
   .m-panel-h h2 { flex: 1; font-size: 22px; font-weight: 800; line-height: 1.3; }
@@ -684,7 +688,7 @@ body.scroll-locked { overflow: hidden; }
   }
   .m-row:first-child { border-top: 0; }
   .m-row-tight { min-height: 52px; margin-top: 10px; border-top: 0; }
-  .m-row-label { font-size: 16px; color: var(--ink); }
+  .m-row-label { font-size: 16px; color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
   .m-select {
     min-height: 44px; min-width: 150px; font-size: 16px; color: var(--ink);
     background-color: #16181c; border: 1px solid #3e4144; border-radius: 12px; padding: 0 12px;

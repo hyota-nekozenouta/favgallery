@@ -17,11 +17,11 @@ function mobileMetaHtml(p, { items, pos, showLikeBtn, fromUnliked }) {
     : '';
   const nick = escapeHtml(p.author_nick || p.author_name);
   const fav = p.favorite_count
-    ? `<span class="mlb-sep">・</span>${icon('heart')} ${p.favorite_count.toLocaleString()}` : '';
+    ? `・${icon('heart')} ${p.favorite_count.toLocaleString()}` : '';
   const extra = [
     p.view_count ? `${icon('eye')} ${p.view_count.toLocaleString()}` : '',
     p.width ? `${p.width}×${p.height}` : '',
-  ].filter(Boolean).join('<span class="mlb-sep">・</span>');
+  ].filter(Boolean).join('・');
   const tags = p.hashtags.map(t =>
     `<button type="button" class="chip mlb-tag" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
   const action = showLikeBtn

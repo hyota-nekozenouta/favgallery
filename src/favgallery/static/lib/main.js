@@ -175,6 +175,7 @@ function syncMobileChrome() {
   if (name) name.textContent = TAB_NAMES[state.tab] || '';
   syncMobileCount();
   document.body.classList.toggle('m-settings-open', settings);
+  document.body.classList.toggle('m-panel-open', mobilePanelOpen());   // 2 段目の下の入口を隠す
   // 並び替え/表示サイズは「いいね」タブ専用 (switchTab の #sortSelect と同じ決まり)
   const likes = state.tab === 'likes';
   for (const sel of $$('select[data-mirror]')) sel.disabled = !likes;
@@ -229,7 +230,8 @@ async function refreshMobileSettings() {
   await Promise.all([
     (async () => {
       await loadCookieStatus();   // ⚙ の吹き出しと同じ文言 (#cookieStatus) を使う
-      const t = ($('#cookieStatus').textContent || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+      // 先頭の絵文字と「 — 」から後ろ (長い案内) は 2 段目に任せ、1 行に収める
+      const t = ($('#cookieStatus').textContent || '').replace(/^[^\p{L}\p{N}]+/u, '').split(' — ')[0].trim();
       _setDesc('mDescCookies', t);
     })(),
     refreshSyncStatus(),
