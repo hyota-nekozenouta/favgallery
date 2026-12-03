@@ -591,16 +591,18 @@ export function markLikedEverywhere(tweetId, saved) {
 // お気に入り★ボタン。未追加=暗いグレーの輪郭 / 追加済み=黄色の塗り (CSS .is-fav)。
 function favBtnHtml(p) {
   const on = !!p.is_favorite;
-  return `<div class="fav-btn${on ? ' is-fav' : ''}" title="${on ? 'お気に入りから外す' : 'お気に入りに追加'}" aria-label="お気に入り">${icon('star')}</div>`;
+  return `<div class="fav-btn${on ? ' is-fav' : ''}" role="button" aria-pressed="${on}" title="${on ? 'お気に入りから外す' : 'お気に入りに追加'}" aria-label="お気に入り">${icon('star')}</div>`;
 }
 
 // お気に入りのトグル（ワンタップ）。タイムラインの投稿はまだ手元に無いので、
 // 先に「X でいいね + 保存」してから登録する（旧リスト追加時と同じ挙動）。
+// 外すときは手元に在るので、いいね + 保存をもう一度は呼ばない。
+// 1 枚表示の★と、一覧のタイル/リールの★（いいね・フォロー中）の両方がここを通る。
 export async function toggleFavoritePost(p, btn) {
   if (!p || btn?.dataset.busy) return;
   if (btn) btn.dataset.busy = '1';
   try {
-    if (state.tab === 'timeline') {
+    if (state.tab === 'timeline' && !p.is_favorite) {
       const dummy = { classList: { add: () => {}, remove: () => {} }, title: '', style: {} };
       await likeAndSavePost(p, dummy);
     }
@@ -615,6 +617,7 @@ export async function toggleFavoritePost(p, btn) {
     p.is_favorite = !!d.favorite;
     if (btn) {
       btn.classList.toggle('is-fav', p.is_favorite);
+      if (btn.classList.contains('fav-btn')) btn.setAttribute('aria-pressed', String(p.is_favorite));
       btn.title = p.is_favorite ? 'お気に入りから外す' : 'お気に入りに追加';
     }
     syncFavButtons(p);
@@ -633,6 +636,8 @@ function syncFavButtons(p) {
     state.posts[idx].is_favorite = !!p.is_favorite;
     $$(`#masonry [data-idx="${idx}"] .fav-btn`).forEach(b => {
       b.classList.toggle('is-fav', !!p.is_favorite);
+      b.setAttribute('aria-pressed', String(!!p.is_favorite));
+      b.title = p.is_favorite ? 'お気に入りから外す' : 'お気に入りに追加';
     });
   }
   const cur = state.lb.items?.[state.lb.pos];

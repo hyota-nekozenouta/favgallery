@@ -617,7 +617,8 @@ body.scroll-locked { overflow: hidden; }
   /* タイルの hover の情報 (11〜12px) は指では出しようがなく、タップの後に hover が残って
      1 枚表示の裏で出るだけなので、スマホでは出さない (作者・♥ は 1 枚表示に出る) */
   .tile .info { display: none; }
-  /* タイルの★は登録済みの印だけ (左下・黄・押せない)。本棚のタイルの★は今のまま押せる */
+  /* タイルの★は登録済みの印だけ (左下・黄・押せない)。本棚のタイルの★は今のまま押せる
+     (12/3: 下の「一覧のタイルの★を押せるボタンにする」の規則で右上の 44px のボタンに上書き) */
   .tile:not([data-book-id]) .fav-btn { display: none; }
   .tile:not([data-book-id]) .fav-btn.is-fav {
     display: flex; top: auto; right: auto; left: 8px; bottom: 8px; width: 18px; height: 18px;
@@ -799,4 +800,21 @@ body.scroll-locked { overflow: hidden; }
     font-size: 16px; font-weight: 600; background: rgba(255,255,255,.08); color: var(--ink);
   }
   .mlb-danger { background: rgba(244,33,46,.22); color: #ff8a92; }
+}
+
+/* ---- スマホ (767px 以下): 一覧のタイルの★を押せるボタンにする (12/3 本人の頼み) ----
+   いいね・フォロー中の一覧から、1 枚表示を開かずにお気に入りへ入れる/外す。
+   動きは 1 枚表示の★と同じ toggleFavoritePost。フォロー中は ♥ の左隣に並べる。
+   入れ済みは黄色の塗り (今の PC の★と同じ色)。本棚のタイルの★は今のまま。 */
+@media (max-width: 767px) {
+  .tile:not([data-book-id]) .fav-btn,
+  .tile:not([data-book-id]) .fav-btn.is-fav {
+    display: flex; top: 6px; right: 6px; left: auto; bottom: auto; width: 44px; height: 44px;
+    background: rgba(15,20,25,.78); border: 1px solid rgba(255,255,255,.10);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    pointer-events: auto; filter: none;
+  }
+  .tile:not([data-book-id]) .like-btn ~ .fav-btn { right: 56px; }
+  .tile:not([data-book-id]) .fav-btn .icon { width: 22px; height: 22px; color: #e7e9ea; }
+  .tile:not([data-book-id]) .fav-btn.is-fav .icon { width: 22px; height: 22px; color: #eab308; fill: #eab308; }
 }
