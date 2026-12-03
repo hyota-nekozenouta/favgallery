@@ -16,7 +16,6 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -26,6 +25,7 @@ from favgallery.context import AppContext
 from favgallery.db import Database
 from favgallery.dedup import DedupRunner, VisualDedupRunner
 from favgallery.gallerydl_config import write_gallerydl_config
+from favgallery.http_perf import MediaAwareGZipMiddleware, etag_matches, shell_etag
 from favgallery.paths import default_library_root, env_first, library_root_env
 from favgallery.proxy import CdnProxy
 from favgallery.r2 import R2Client, r2_config_from_env
@@ -212,10 +212,10 @@ def _register_http_shell_middleware(app: FastAPI) -> None:
     - それ以外の /static (将来のフォントや画像) は no-cache フォールバック
 
     gzip 圧縮: lib/*.js 計 ~115KB → ~30KB に縮め Railway egress を圧縮
-    (v0.6.2 Hobby 超過予防). minimum_size=1024 で jpeg/mp4 等の StreamingResponse は
-    自動除外 (二重圧縮にならない).
+    (v0.6.2 Hobby 超過予防). 素の GZipMiddleware は jpeg/mp4 も圧縮していたので、
+    /thumb・/api/media 等の媒体の道は素通しにする (http_perf.MediaAwareGZipMiddleware).
     """
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(MediaAwareGZipMiddleware, minimum_size=1024)
 
     @app.middleware("http")
     async def add_version_header(request: Request, call_next):
@@ -244,7 +244,7 @@ def _register_shell_routes(app: FastAPI, static_dir: Path) -> None:
     """SPA シェル配信 + 遠隔診断口 + /static mount (Phase 6 で create_app から分離)."""
 
     @app.get("/", response_class=HTMLResponse)
-    def root() -> HTMLResponse:
+    def root(request: Request) -> Response:
         html = (static_dir / "index.html").read_text(encoding="utf-8")
         # 端末側に表示中バージョンを出す (スマホ古キャッシュ診断 / 2026-06-10)
         html = html.replace("__APP_VERSION__", APP_VERSION)
@@ -252,7 +252,12 @@ def _register_shell_routes(app: FastAPI, static_dir: Path) -> None:
         html = html.replace("__ASSET_VERSION__", ASSET_VERSION)
         # no-cache: SPA シェルを端末キャッシュさせない。デプロイ後にスマホが
         # 古い JS を使い回し「直したのに変わらない」が起きた (2026-06-10)。
-        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+        # no-cache は「毎回 確かめる」なので ETag を付け、変わっていなければ 304
+        # (本文なし) で返す。デプロイで本文が変われば ETag も変わり全文を返す。
+        headers = {"Cache-Control": "no-cache", "ETag": shell_etag(html)}
+        if etag_matches(request.headers.get("if-none-match"), headers["ETag"]):
+            return Response(status_code=304, headers=headers)
+        return HTMLResponse(html, headers=headers)
 
     @app.get("/manifest.webmanifest")
     def pwa_manifest() -> Response:
