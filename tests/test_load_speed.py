@@ -2,10 +2,12 @@
 
 - 媒体 (/thumb・/api/media・/media) は gzip しない。HTML / JS / JSON は今までどおり圧縮。
 - SPA シェル (/) は no-cache のまま ETag を付け、変わっていなければ 304。
+- index.html は import map の全モジュールを modulepreload で先に取り始める。
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -179,3 +181,30 @@ def test_shell_etag_changes_with_body() -> None:
 )
 def test_etag_matches(header: str | None, expected: bool) -> None:
     assert etag_matches(header, 'W/"abc"') is expected
+
+
+# --- modulepreload ---------------------------------------------------------
+
+
+@pytest.mark.integration
+def test_every_import_map_module_is_modulepreloaded(client: TestClient) -> None:
+    """import map の解決先と modulepreload の href が 1 対 1 で一致すること。
+
+    モジュールを足したのに preload を足し忘れると、そのモジュールだけ「滝」に戻る。
+    href が 1 文字でも違うと同じモジュールを二重に取る。
+    """
+    html = client.get("/").text
+    imap = re.search(r'<script type="importmap">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert imap
+    mapped = set(re.findall(r'"(/static/lib/[a-z]+\.js\?v=[0-9a-f]+)"', imap.group(1)))
+    preloaded = set(re.findall(r'<link rel="modulepreload" href="([^"]+)"', html))
+    assert mapped
+    assert preloaded == mapped
+
+
+@pytest.mark.integration
+def test_modulepreload_comes_after_import_map(client: TestClient) -> None:
+    """import map より前に module を取り始めると import map が無効になるため。"""
+    html = client.get("/").text
+    assert html.index('<script type="importmap">') < html.index('rel="modulepreload"')
+    assert html.rindex('rel="modulepreload"') < html.index('<script type="module"')

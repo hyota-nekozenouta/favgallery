@@ -263,6 +263,25 @@ window.addEventListener('unhandledrejection', (e) =>
   }
 }
 </script>
+<!-- modulepreload: main.js → 各モジュール → cookies.js と import を辿って 1 段ずつ取る
+     「滝」をなくし、全モジュールを main.js と同時に取り始める (スマホ回線で 1〜2 往復の短縮)。
+     必ず import map の後に置く (先に module を取り始めると import map が効かなくなる)。
+     href は import map の解決先と 1 文字も違わないこと (違うと二重に取る)。 -->
+<link rel="modulepreload" href="/static/lib/state.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/dom.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/dialog.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/notices.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/cookies.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/reader.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/bookshelf.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/library.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/posts.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/lightbox.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/popovers.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/timeline.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/sync.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/mylikes.js?v=__ASSET_VERSION__" />
+<link rel="modulepreload" href="/static/lib/icons.js?v=__ASSET_VERSION__" />
 <script type="module" src="/static/lib/main.js?v=__ASSET_VERSION__"></script>
 </body>
 </html>
