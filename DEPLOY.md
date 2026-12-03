@@ -51,6 +51,7 @@ Railway ダッシュボード → **Variables** タブで以下を設定する:
 |-------|-----|------|
 | `FAVGALLERY_USER` | （ユーザー名） | Basic 認証のユーザー名 |
 | `FAVGALLERY_PASSWORD` | （パスワード） | Basic 認証のパスワード（強いパスワードを使うこと） |
+| `FAVGALLERY_SESSION_SECRET` | （32 文字以上の乱数・任意） | ログインの維持（署名つき cookie）の鍵 |
 | `FAVGALLERY_LIBRARY_ROOT` | `/data/library` | メディアライブラリの保存先（ボリューム内） |
 | `R2_ACCOUNT_ID` | （Cloudflare アカウント ID） | R2 ストレージ用。4 変数すべて揃って初めて R2 が有効になる |
 | `R2_ACCESS_KEY_ID` | （R2 アクセスキー ID） | 同上 |
@@ -60,6 +61,10 @@ Railway ダッシュボード → **Variables** タブで以下を設定する:
 
 > `FAVGALLERY_USER` と `FAVGALLERY_PASSWORD` のどちらかが空の場合、認証なしで動作する。
 > 本番環境では必ず両方を設定すること。
+
+> `FAVGALLERY_SESSION_SECRET` を入れると、Basic 認証が一度通った端末に署名つき cookie（HttpOnly・SameSite=Lax・400 日・使うたびに延長）を置き、以後はダイアログなしで通る。
+> 値は自分の端末で `python -c "import secrets; print(secrets.token_urlsafe(48))"` で作って貼る（リポジトリやチャットに書かない）。
+> 空または 32 文字未満なら cookie は出さず、今までどおり毎回 Basic 認証になる。値を入れ替える・`FAVGALLERY_PASSWORD` を変えると、全端末の cookie が無効になる。
 
 > 旧名 `ARCHIVE_USER` / `ARCHIVE_PASSWORD` / `ARCHIVE_LIBRARY_ROOT` も fallback として動作する
 > （2026-06-10 リネーム後方互換。新名が設定されていれば新名が優先）。Railway の env 張り替えは

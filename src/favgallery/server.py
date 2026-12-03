@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from favgallery import login_session
 from favgallery.book_dedup import BookIndexRunner
 from favgallery.book_importer import BookImportQueue
 from favgallery.context import AppContext
@@ -164,6 +165,24 @@ def _unauthorized() -> Response:
     )
 
 
+def _basic_credentials_ok(request: Request, auth_user: str, auth_password: str) -> bool:
+    """Whether the request carries the configured Basic credentials."""
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Basic "):
+        return False
+
+    try:
+        decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
+        req_user, req_pass = decoded.split(":", 1)
+    except Exception:
+        return False
+
+    # bytes で比べる: str の compare_digest は非 ASCII で TypeError (500) になる。
+    user_ok = secrets.compare_digest(req_user.encode(), auth_user.encode())
+    pass_ok = secrets.compare_digest(req_pass.encode(), auth_password.encode())
+    return user_ok and pass_ok
+
+
 def _make_basic_auth_middleware():
     """Return an HTTP Basic auth middleware if FAVGALLERY_USER/FAVGALLERY_PASSWORD
     (or legacy ARCHIVE_USER/ARCHIVE_PASSWORD) are set.
@@ -171,6 +190,11 @@ def _make_basic_auth_middleware():
     When the env vars are absent the middleware is a no-op, so development /
     local self-host use works without configuration.
     Authentication uses secrets.compare_digest to prevent timing attacks.
+
+    Stay signed in (login_session): with FAVGALLERY_SESSION_SECRET set, a
+    request that passed Basic gets a signed cookie, and a valid cookie lets
+    later requests through without Authorization. Without the secret every
+    request needs Basic, as before.
     """
 
     async def basic_auth_middleware(request: Request, call_next):
@@ -181,22 +205,21 @@ def _make_basic_auth_middleware():
             # Auth not configured — pass through (local / dev use).
             return await call_next(request)
 
-        auth_header = request.headers.get("Authorization", "")
-        if not auth_header.startswith("Basic "):
+        key = login_session.key_from_env(auth_user, auth_password)
+        now = login_session.now()
+        issued_at = login_session.read_session(request, key, now) if key else None
+        if issued_at is None and not _basic_credentials_ok(request, auth_user, auth_password):
             return _unauthorized()
 
-        try:
-            decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
-            req_user, req_pass = decoded.split(":", 1)
-        except Exception:
-            return _unauthorized()
+        if login_session.is_cross_site_write(request):
+            return login_session.forbidden()
+        if login_session.is_logout(request):
+            return login_session.logout_response(request)
 
-        user_ok = secrets.compare_digest(req_user, auth_user)
-        pass_ok = secrets.compare_digest(req_pass, auth_password)
-        if not (user_ok and pass_ok):
-            return _unauthorized()
-
-        return await call_next(request)
+        response = await call_next(request)
+        if key and login_session.should_issue(request, response, issued_at, now):
+            login_session.set_session_cookie(response, request, key, now)
+        return response
 
     return basic_auth_middleware
 
